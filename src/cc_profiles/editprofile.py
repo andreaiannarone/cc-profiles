@@ -20,9 +20,10 @@ from .core import (
     write_json,
     write_text,
 )
-from .paths import history_lines, memory_files, memory_sharers, path_index, project_folders, project_sharers
+from .paths import (history_lines, memory_files, memory_sharers, path_index, project_folders, project_sharers,
+                    same_folder, same_folder_users)
 from .projects import move_history, move_plan, move_project_into
-from .sharing import item_users, primary
+from .sharing import SHARE_ITEMS, item_users, primary
 from .launchers import (
     alias_files,
     command_conflict,
@@ -224,8 +225,11 @@ def check_delete(pid, merge_into):
         raise ApiError("A profile cannot be merged into itself")
     used = item_users(prof)
     if used:
+        known = {i for i, _, _ in SHARE_ITEMS}
+        how = ("separate them in Profiles → Sharing first" if all(i in known for v in used.values() for i in v)
+               else "replace those links with folders of their own first")
         raise ApiError("; ".join(f"{u} uses {', '.join(items)}" for u, items in sorted(used.items()))
-                       + f" of {prof['label']} (shared): separate them in Profiles → Sharing first")
+                       + f" of {prof['label']} (shared): {how}")
     names = [name for name, _, _ in project_folders(prof, conversations=False)]
     users = {u["label"] for name in names for u in project_sharers(prof, name)}
     if users:
@@ -243,8 +247,8 @@ def mergeable_projects(prof, fresh=False):
     The merge itself passes fresh=True: a write never trusts the caches."""
     out = []
     for d in sorted(glob.glob(os.path.join(prof["dir_abs"], "projects", "*", ""))):
-        if os.path.islink(d.rstrip("/")):
-            continue  # another profile's project (shared): it stays there
+        if os.path.islink(d.rstrip("/")) or same_folder_users(prof, os.path.basename(d.rstrip("/"))):
+            continue  # another profile's project (shared, or its whole projects/ linked): it stays there
         if glob.glob(os.path.join(d, "*.jsonl")) or memory_files(d, fresh=fresh):
             out.append(os.path.basename(d.rstrip("/")))
     return out
@@ -268,9 +272,10 @@ def delete_plan(pid, merge_into=None):
                 out["memories"] += i["item"].startswith("memory/") and i["item"] != "memory/MEMORY.md"
             out["projects"] += 1
             out["settings"] += plan["settings"]
-        out["prompts"] = len(history_lines(prof))  # the whole history goes, without duplicates
+        h = os.path.join(prof["dir_abs"], "history.jsonl")
+        if not same_folder(h, os.path.join(dst["dir_abs"], "history.jsonl")):  # one history through a link: nothing goes
+            out["prompts"] = len(history_lines(prof))  # the whole history goes, without duplicates
         if out["prompts"]:
-            h = os.path.join(prof["dir_abs"], "history.jsonl")
             items.append({"action": "merge", "item": "history.jsonl", "from": pretty(h),
                           "to": pretty(os.path.join(dst["dir_abs"], "history.jsonl"))})
     cmd = prof.get("command", "")

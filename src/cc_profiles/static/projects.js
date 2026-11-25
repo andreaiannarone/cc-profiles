@@ -49,6 +49,7 @@ const sharersOf = (r, pid) => Object.keys(r.in).filter(id => r.in[id].from === p
 function shareNote(r, id) {
   const s = r.in[id], users = sharersOf(r, id);
   if (s.from) return `<div><span class="shared-note">shared from ${esc(label(s.from))}</span></div>`;
+  if (s.same) return `<div><span class="shared-note" title="A link makes the two profiles use one projects folder">same folder as ${s.same.map(x => esc(label(x))).join(", ")}</span></div>`;
   return users.length ? `<div><span class="shared-note">shared with ${users.map(u => esc(label(u))).join(", ")}</span></div>` : "";
 }
 
@@ -224,6 +225,11 @@ async function doManage(r) {
   const opts = [];
   for (const pid of Object.keys(r.in)) {
     const s = r.in[pid], users = sharersOf(r, pid);
+    if (s.same) {  // one folder for several profiles, through a link: nothing to move, share or delete here
+      opts.push({ label: `${label(pid)} uses the same folder as ${s.same.map(label).join(", ")}`, info: "a link to the whole projects folder", v: null });
+      if (r.exists && S.term?.supported) opts.push({ label: `Open in ${S.term.terminal} with Claude Code in ${label(pid)}`, info: "", v: ["term", pid] });
+      continue;
+    }
     if (!s.from && !users.length) {
       for (const to of ids.filter(x => x !== pid)) opts.push({ label: `Move from ${label(pid)} to ${label(to)}`, info: `${s.conv} conv · ${s.mem} mem`, v: ["move", pid, to] });
       if (!r.exists) opts.push({ label: `Relink to a folder (${label(pid)})`, info: "", v: ["relink", pid] });
@@ -238,7 +244,7 @@ async function doManage(r) {
   opts.push({ label: "Assign to a profile (rule)", info: r.expected ? "now: " + label(r.expected) : "unassigned", v: ["rule"] });
   const res = await modal({ title: "Manage project", sub: `<code>${esc(r.pretty)}</code>`,
     body: opts.map((o, i) => `<div class="opt"><span>${esc(o.label)} <span class="hint">${esc(o.info)}</span></span>
-      <button class="btn small ${o.danger ? "danger" : ""}" data-i="${i}">Choose</button></div>`).join(""),
+      ${o.v ? `<button class="btn small ${o.danger ? "danger" : ""}" data-i="${i}">Choose</button>` : ""}</div>`).join(""),
     actions: opts.map(o => ({ label: "", value: o.v })) });
   if (!res) return;
   const [a, p1, p2] = res.action;
