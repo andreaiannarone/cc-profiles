@@ -664,3 +664,51 @@ def test_share_everything_leaves_only_the_account_different(home, app_factory):
 
     app.restore_all()
     assert home.snapshot() == before
+
+
+def test_a_projects_folder_linked_whole_is_not_moved_onto_itself(home, app_factory):
+    """Work's whole projects/ and history.jsonl are links to Default's, made outside cc-profiles:
+    both profiles list one folder. It is not a project to move between them, Move refuses
+    instead of setting every conversation aside as a clash with itself, deleting it in one
+    profile is refused (it would go from both), and deleting Work merges nothing onto itself."""
+    basic_home(home)
+    shutil.rmtree(home.path(".claude-work/projects"))
+    home.path(".claude-work/history.jsonl").unlink()
+    os.symlink(home.path(".claude/projects"), home.path(".claude-work/projects"))  # absolute, like a manual ln -s
+    os.symlink(home.path(".claude/history.jsonl"), home.path(".claude-work/history.jsonl"))
+    app = app_factory()
+    app.post("/api/rules", {"match": "code/work", "profile": "work"})
+    before = home.snapshot()
+    api = san(home.path("code/work/api"))
+    row = next(r for r in app.get("/api/projects") if r["name"] == api)
+    assert row["expected"] == "work" and row["in"]["default"]["same"] == ["work"] and row["in"]["work"]["same"] == ["default"]
+    assert row["issues"] == []
+
+    for frm, to in (("default", "work"), ("work", "default")):
+        err = app.post_error("/api/projects/move", {"project": api, "from": frm, "to": to})
+        assert "use the same folder for this project" in err and ".claude-work/projects is a link to" in err
+        status, body = app.request(f"/api/projects/move/preview?project={api}&from={frm}&to={to}")
+        assert status == 400 and "nothing to move" in body["error"]
+    err = app.post_error("/api/projects/delete", {"project": api, "profile": "work"})
+    assert "would delete it there too" in err
+    assert home.snapshot() == before
+
+    plan = app.get("/api/profiles/delete/preview?id=work&merge_into=default")
+    assert plan["projects"] == 0 and plan["prompts"] == 0
+    app.post("/api/profiles/delete", {"id": "work", "merge_into": "default"})
+    assert sorted(os.listdir(home.path(f".claude/projects/{api}"))) == ["memory", "s-api.jsonl"]
+    assert len(home.path(".claude/history.jsonl").read_text().splitlines()) == 3
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_a_profile_whose_folders_another_links_to_is_not_deleted(home, app_factory):
+    """Work's projects/ links to Personal's whole folder: deleting Personal would break Work."""
+    basic_home(home)
+    home.profile("personal")
+    shutil.rmtree(home.path(".claude-work/projects"))
+    home.path(".claude-personal/projects").mkdir()
+    os.symlink(home.path(".claude-personal/projects"), home.path(".claude-work/projects"))
+    app = app_factory()
+    err = app.post_error("/api/profiles/delete", {"id": "personal"})
+    assert "Work uses projects of Personal" in err and "folders of their own" in err

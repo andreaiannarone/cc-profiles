@@ -84,6 +84,7 @@ Only ever run write operations against a sandbox `HOME`, never against real prof
 ## Known gotchas
 
 - Backups must be listed and restored by their `created` timestamp, not by name: names only have seconds, and operations in the same second depend on each other.
+- Two profiles can reach one folder through a link made outside cc-profiles (the whole `projects/`, `history.jsonl`, absolute or not). Compare with `same_folder()` before moving or merging between profiles, never by path: moving a folder onto itself sets every file aside as a clash. `same_folder_users()` finds them; `item_users()` checks every link of the other profiles, not only `SHARE_ITEMS`.
 - A `projects/` folder may hold only memories and no conversation: "no conversations" does not mean "empty".
 - A profile's folder can disappear outside cc-profiles while `config.json` still lists it (`folder_missing()`). The POST handler refuses any write naming such a profile (`check_profile_folders()`, keys in `PROFILE_KEYS`) except deleting or renaming it by `id`; the checks at start skip it. Without that, `bk.mkdir` would quietly recreate loose folders where the profile was.
 - `settings.local.json` and `plugins/installed_plugins.json` contain absolute paths to the profile folder. When copying a profile, rewrite them unless that part is shared.

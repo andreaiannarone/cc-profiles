@@ -297,7 +297,11 @@ def item_users(prof):
     for p in profiles():
         if p["id"] == prof["id"]:
             continue
-        for item, _, _ in SHARE_ITEMS:
+        try:  # the items of SHARE_ITEMS, and any other link made outside cc-profiles (projects/, history.jsonl…)
+            entries = sorted(os.listdir(p["dir_abs"]))
+        except OSError:
+            continue
+        for item in entries:
             t = os.path.join(p["dir_abs"], item)
             if os.path.islink(t) and os.path.realpath(t).startswith(root):
                 out.setdefault(p["label"], []).append(item)

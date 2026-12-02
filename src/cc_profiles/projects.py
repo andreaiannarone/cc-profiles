@@ -25,8 +25,8 @@ from .core import (
     write_json,
     write_text,
 )
-from .paths import (classify, history_lines, memory_files, memory_holder, memory_sharers, path_index, project_folders,
-                    project_holder, project_sharers)
+from .paths import (classify, history_lines, linked_on_the_way, memory_files, memory_holder, memory_sharers, path_index,
+                    project_folders, project_holder, project_sharers, same_folder, same_folder_users)
 
 # ---------------------------------------------------------------------------
 # Projects
@@ -51,6 +51,9 @@ def list_projects():
             owner = project_holder(p, name, profs) if os.path.islink(d) else None
             if owner:
                 row["in"][p["id"]]["from"] = owner["id"]
+            same = same_folder_users(p, name, profs)
+            if same:  # one folder, reached through a link to the whole projects/: not a copy to move
+                row["in"][p["id"]]["same"] = [o["id"] for o in same]
     ids = [p["id"] for p in profs]
     rules = load_config()["rules"]
     labels = {p["id"]: p["label"] for p in profs}
@@ -64,7 +67,8 @@ def list_projects():
             issues.append({"kind": "orphan", "text": "folder not found on disk" if path else "unknown path"})
         if expected in ids:
             for pid, st in row["in"].items():
-                if pid != expected and not st.get("from") and (st["conv"] or (st["mem"] and not st.get("mem_from"))):
+                if (pid != expected and not st.get("from") and expected not in st.get("same", [])
+                        and (st["conv"] or (st["mem"] and not st.get("mem_from")))):
                     issues.append({"kind": "profile", "from": pid, "to": expected,
                                    "text": f"also in {labels[pid]}, but belongs to {labels[expected]}"})
         if expected is None:
@@ -160,6 +164,21 @@ def check_memory_users(prof, name, doing):
                        "Separate the memory in the Memories tab first")
 
 
+def check_same_folder(src, dst, name):
+    """Refuse to move a project into the folder it is already in: dst reaches src's folder through
+    a link (the whole projects/ of one linked to the other's). Moving it would set each file aside
+    as a clash with itself, and Claude Code would no longer find the conversations."""
+    a = os.path.join(src["dir_abs"], "projects", name)
+    b = os.path.join(dst["dir_abs"], "projects", name)
+    if not same_folder(a, b):
+        return
+    link = linked_on_the_way(dst, f"projects/{name}") or linked_on_the_way(src, f"projects/{name}")
+    how = f": {pretty(link)} is a link to {pretty(os.path.realpath(link))}" if link else ""
+    raise ApiError(f"{src['label']} and {dst['label']} use the same folder for this project{how}. "
+                   f"There is nothing to move: its conversations are already in both. To keep them apart, "
+                   f"replace that link with a folder of its own")
+
+
 def matches(project, path):
     """path=None matches the whole history (merging an entire profile)."""
     if path is None:
@@ -171,6 +190,8 @@ def move_history(src, dst, path, bk):
     """Move a project's prompts from one history to another, without duplicates."""
     sh = os.path.join(src["dir_abs"], "history.jsonl")
     dh = os.path.join(dst["dir_abs"], "history.jsonl")
+    if same_folder(sh, dh):  # one history through a link: the prompts are already in both, and
+        return 0             # writing what stays after what moved would drop them
     bk.copy(sh, f"history-{src['id']}.jsonl")
     bk.copy(dh, f"history-{dst['id']}.jsonl")
     keep, moved = [], []
@@ -230,6 +251,8 @@ def rewrite_history(prof, old, new, bk):
 
 
 def move_config_entry(src, dst, path, bk):
+    if same_folder(src["config_abs"], dst["config_abs"]):  # one file: the entry is already in both
+        return False
     sc, dc = read_json(src["config_abs"]), read_json(dst["config_abs"])
     if not sc or dc is None or path not in (sc.get("projects") or {}):
         return False
@@ -263,6 +286,7 @@ def op_move(name, src_id, dst_id):
         raise ApiError("Source and target are the same profile")
     project_dir(src, name)
     check_memory_users(src, name, "move")
+    check_same_folder(src, dst, name)
     path = path_index().get(name)
     bk = Backup(f"move-{src_id}-{dst_id}", f"Move {pretty(path) or name}: {src['label']} → {dst['label']}")
     conv, fh, hist, cfg = move_project_into(name, src, dst, bk, path)
@@ -283,6 +307,7 @@ def move_plan(name, src_id, dst_id, idx=None):
         raise ApiError("Source and target are the same profile")
     S = project_dir(src, name)
     D = project_dir(dst, name, must_exist=False)
+    check_same_folder(src, dst, name)
     path = (path_index() if idx is None else idx).get(name)
     items = []
 
@@ -309,9 +334,10 @@ def move_plan(name, src_id, dst_id, idx=None):
         b = os.path.join(dst["dir_abs"], "file-history", sid)
         if os.path.isdir(a) and not os.path.exists(b):
             add("move", a, b)
-    prompts = sum(1 for l in history_lines(src) if path and matches((json.loads(l) if l.startswith("{") else {}).get("project"), path))
+    one_history = same_folder(os.path.join(src["dir_abs"], "history.jsonl"), os.path.join(dst["dir_abs"], "history.jsonl"))
+    prompts = 0 if one_history else sum(1 for l in history_lines(src) if path and matches((json.loads(l) if l.startswith("{") else {}).get("project"), path))
     sc = read_json(src["config_abs"], {}) or {}
-    settings = bool(path and path in (sc.get("projects") or {}))
+    settings = bool(path and path in (sc.get("projects") or {})) and not same_folder(src["config_abs"], dst["config_abs"])
     return {"items": items, "prompts": prompts, "settings": settings,
             "history": pretty(os.path.join(src["dir_abs"], "history.jsonl")),
             "config": pretty(src["config_abs"])}
@@ -341,6 +367,12 @@ def op_delete(name, pid):
     prof = profile(pid)
     S = project_dir(prof, name)
     check_memory_users(prof, name, "delete")
+    same = same_folder_users(prof, name)
+    if same:
+        link = next(filter(None, (linked_on_the_way(p, f"projects/{name}") for p in [prof] + same)), None)
+        how = f" ({pretty(link)} is a link to {pretty(os.path.realpath(link))})" if link else ""
+        raise ApiError(f"This project's folder in {prof['label']} is also {' and '.join(p['label'] for p in same)}'s"
+                       f"{how}: deleting it here would delete it there too. Replace that link with a folder of its own first")
     holder = project_holder(prof, name)
     bk = Backup(f"delete-{pid}", f"Delete {pretty(path_index().get(name)) or name} from {prof['label']}")
     if holder:  # shared: only the link goes, the conversations stay in the holder's folder

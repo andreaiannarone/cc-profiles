@@ -231,6 +231,38 @@ def project_holder(prof, name, profs=None):
     return None
 
 
+def same_folder(a, b):
+    """Whether two paths lead to the same existing file or folder, through any link on the way."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+# The same folder through a link that is not a shared project: the whole projects/ of one profile
+# linked to another's, made outside cc-profiles. Both profiles then list every project, and moving
+# one from one to the other would move a folder onto itself.
+def same_folder_users(prof, name, profs=None):
+    """The other profiles whose projects/<name> is this profile's very folder, not through a
+    shared project's own link (project_holder): through a link to the whole projects/ or above."""
+    d = os.path.join(prof["dir_abs"], "projects", name)
+    if os.path.islink(d) or not os.path.isdir(d):
+        return []
+    return [p for p in profs or profiles() if p["id"] != prof["id"]
+            and not os.path.islink(os.path.join(p["dir_abs"], "projects", name))
+            and same_folder(d, os.path.join(p["dir_abs"], "projects", name))]
+
+
+def linked_on_the_way(prof, rel):
+    """The first link inside the profile's folder on the way to rel (like "projects"), or None."""
+    path = prof["dir_abs"]
+    for part in rel.split("/"):
+        path = os.path.join(path, part)
+        if os.path.islink(path):
+            return path
+    return None
+
+
 def project_sharers(prof, name, profs=None):
     """The profiles whose projects/<name> links to this profile's."""
     profs = profs or profiles()
