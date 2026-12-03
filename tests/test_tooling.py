@@ -209,3 +209,14 @@ def test_pre_commit_hook_refuses_a_commit_while_a_test_fails(tmp_path):
     assert r.returncode == 1 and "FAILED tests/test_x.py::test_y" in r.stderr and "nothing committed" in r.stderr
     py.write_text("#!/bin/sh\nexit 0\n")
     assert hook_run().returncode == 0
+
+
+def test_free_ports_are_never_handed_out_twice():
+    """A port given to one test must not reach another worker's server: a test that stops
+    whatever cc-profiles runs on its port would stop that server (see free_port)."""
+    from conftest import PORT_BASE, PORT_SPAN, free_port
+    worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").lstrip("gw") or 0)
+    ports = [free_port() for _ in range(20)]
+    assert len(set(ports)) == 20
+    start = PORT_BASE + worker % 24 * PORT_SPAN
+    assert all(start <= p < start + PORT_SPAN for p in ports)
