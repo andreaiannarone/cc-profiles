@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-03
+
 ### Fixed
 - **Claude Code plugin**: the plugin no longer lists install commands, which the plugin directory refuses because they install the latest version unchecked. `/cc-profiles:open` and the plugin's description point to the install page instead; `/cc-profiles` keeps the commands.
 - **Projects linked through a whole `projects/` folder**: when a profile's `projects/` (or `history.jsonl`) is a link to another profile's, made outside cc-profiles, the two profiles use one folder. The Projects tab no longer reports those projects as "also in…, but belongs to…" and shows "same folder as…" instead. **Move** refuses and names the link. Before, it set every conversation aside in the backup as a clash with itself, and they disappeared from Claude Code until restored. Deleting such a project in one profile is refused (it would go from both). Deleting the profile merges nothing onto itself, and a profile whose folders another links to is not deleted.
@@ -530,7 +532,8 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
-[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.0...v0.8.1
