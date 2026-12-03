@@ -20,9 +20,12 @@ from .sharing import primary, share_state
 # plugin/commands/open.md (PLUGIN_COMMAND_TEXT) says the same without a ! line or
 # allowed-tools: the plugin directory accepts inline shell and Bash in allowed-tools
 # only from Verified organizations, so there Claude runs the command with its Bash
-# tool, which asks the user once.
+# tool, which asks the user once. It names no install command, only the install page: the
+# directory refuses a set-up step that installs the publisher's code without pinning both its
+# version and a checksum.
 COMMAND_MARK = "# managed by cc-profiles"
 COMMAND_NAME = "cc-profiles.md"
+INSTALL_PAGE = "https://cc-profiles.andreaia.com/getting-started.html#install"
 _COMMAND_TAIL = """the URL where cc-profiles is open; that it was restarted, and that they should reload the page; that it was stopped or was not running; or why it did not start or stop.
 
 If the output says the action is unknown, say that this command accepts nothing, `restart` or `stop`.
@@ -53,7 +56,8 @@ Then tell the user, in one short line, what its output says: """ + _COMMAND_TAIL
     "cc-profiles was moved or uninstalled. Say that running `cc-profiles` once in a terminal fixes this command, "
     "and that if it is not installed, one of these installs it:",
     "the cc-profiles app is not installed, or not in the PATH Claude Code was started with. Say that this "
-    "command only opens the app, and that one of these installs it (then restart Claude Code):")
+    "command only opens the app, that " + INSTALL_PAGE + " explains how to install it, and that Claude Code "
+    "must be restarted afterwards.").split("\n\n```sh")[0] + "\n"
 
 
 def command_text(exe, mark=True):
