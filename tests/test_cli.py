@@ -273,9 +273,12 @@ def test_plugin_command_matches_installed_command():
     assert plugin == server.PLUGIN_COMMAND_TEXT
     # what the plugin directory refuses from organizations that are not Verified
     assert "!`" not in plugin and "allowed-tools" not in plugin and "| sh" not in plugin
-    # the same answers as /cc-profiles, and the same ways to install the app
-    for part in ("accepts nothing, `restart` or `stop`", "pipx install cc-profiles", "uv tool install cc-profiles"):
-        assert part in plugin and part in server.command_text("cc-profiles")
+    # the same answers as /cc-profiles
+    assert "accepts nothing, `restart` or `stop`" in plugin and "accepts nothing" in server.command_text("cc-profiles")
+    # the directory refuses a set-up step that installs unpinned code: the plugin names only the install page,
+    # /cc-profiles (not in the directory) keeps the commands
+    assert server.INSTALL_PAGE in plugin and "install cc-profiles" not in plugin and "```" not in plugin
+    assert "pipx install cc-profiles" in server.command_text("cc-profiles")
 
 
 def test_install_script_options():

@@ -8,10 +8,4 @@ Then tell the user, in one short line, what its output says: the URL where cc-pr
 
 If the output says the action is unknown, say that this command accepts nothing, `restart` or `stop`.
 
-If the command was not found, the cc-profiles app is not installed, or not in the PATH Claude Code was started with. Say that this command only opens the app, and that one of these installs it (then restart Claude Code):
-
-```sh
-pipx install cc-profiles
-uv tool install cc-profiles
-brew install andreaiannarone/cc-profiles/cc-profiles
-```
+If the command was not found, the cc-profiles app is not installed, or not in the PATH Claude Code was started with. Say that this command only opens the app, that https://cc-profiles.andreaia.com/getting-started.html#install explains how to install it, and that Claude Code must be restarted afterwards.

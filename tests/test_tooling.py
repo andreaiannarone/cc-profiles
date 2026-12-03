@@ -86,6 +86,11 @@ def test_plugin_marketplace_manifests():
     # its Bash tool (the directory takes a ! line or Bash in allowed-tools only from Verified organizations)
     assert "Run `cc-profiles open $ARGUMENTS` with the Bash tool" in command
     assert 'argument-hint: "[restart|stop]"' in command and "allowed-tools" not in command and "!`" not in command
+    # no unpinned install step in what the directory reads; privacyPolicyUrl is a listing field it reads
+    for text in (manifest["description"], entry["description"], command):
+        assert "install cc-profiles" not in text and "| sh" not in text
+    assert set(manifest) <= {"name", "displayName", "version", "description", "author", "homepage", "repository",
+                             "privacyPolicyUrl", "license", "keywords"}
 
 
 # The only files of the docs site that are Liquid by design: everything else is rendered as written.
