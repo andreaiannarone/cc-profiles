@@ -222,3 +222,21 @@ def test_free_ports_are_never_handed_out_twice():
     assert len(set(ports)) == 20
     start = PORT_BASE + worker % 24 * PORT_SPAN
     assert all(start <= p < start + PORT_SPAN for p in ports)
+
+
+def test_logo_files_are_drawn_from_the_mascot():
+    """Every logo file comes from src/cc_profiles/mascot.py through scripts/make_logo.py."""
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "make_logo.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    sys.path.insert(0, str(ROOT / "src"))
+    from cc_profiles import macapp, mascot, web
+    assert web.MASCOT == mascot.favicon_grid() and macapp.LOGO == tuple(r.replace("e", "o") for r in mascot.pair_grid())
+    # the Mac app's menu bar icon, in Swift: the same drawing without its eyes
+    swift = (ROOT / "src" / "cc_profiles" / "app" / "main.swift").read_text()
+    grid = re.findall(r'"([.#]{12})"', re.search(r"let grid = \[(.*?)\]", swift, re.S).group(1))
+    assert grid == [row.replace("l", "#").replace("o", ".") for row in mascot.DRAWING]
+    # no colour of the old orange mascot is left in what the page, the site or the apps show
+    for path in ("src/cc_profiles/static/app.css", "docs/assets/site.css", "src/cc_profiles/static/index.html",
+                 "src/cc_profiles/app/main.swift", "docs/assets/social-preview.html"):
+        text = (ROOT / path).read_text().lower()
+        assert not any(c in text for c in ("d97757", "e9a98c", "8a4a33", "c2410c", "fb8a4c", "217, 119, 87")), path

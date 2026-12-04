@@ -9,7 +9,7 @@ Two read-only views that look across profiles: they never change anything by the
 
 ## Search everything
 
-The field at the top of the page, next to the theme button, searches every profile at once. Type at least two characters: results appear after a short pause, or right away with Enter.
+The field at the top of the page, next to the shortcuts and About buttons, searches every profile at once. Type at least two characters: results appear after a short pause, or right away with Enter.
 
 Results are grouped by kind, each with the profile it belongs to and an excerpt with the match highlighted:
 

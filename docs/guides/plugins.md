@@ -23,7 +23,7 @@ cc-profiles marks these plugins **mod** and says what each one does, read from i
 
 - **Adds**: what it shows or adds (a pane, the band above the prompt, the status line, notifications, sounds, tools Claude can call, subagent types) and its slash commands;
 - **hooks**: the events it hooks, such as *Tool calls (can block or change them)* or *Prompts you send (can change them)*;
-- **Can reach**, in orange: the network, programs it runs, files it writes, calls to a model. Worth reading before you turn a mod on in another profile.
+- **Can reach**, in amber: the network, programs it runs, files it writes, calls to a model. Worth reading before you turn a mod on in another profile.
 
 This is a description, not a guarantee: code can reach the same things in ways a reading of the source does not see. A mod you are writing in a Claude Code session lives in that session's mods folder and is not listed: it shows here once it is installed with `/plugin`.
 

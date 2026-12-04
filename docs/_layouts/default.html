@@ -21,8 +21,8 @@ a search box over search.json, a sidebar from _data/nav.yml, and the page's Mark
 <link rel="canonical" href="{{ canonical }}">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="author" content="{{ site.author.name }}">
-<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="{{ '/assets/favicon.svg' | relative_url }}">
 <link rel="sitemap" type="application/xml" href="{{ '/sitemap.xml' | relative_url }}">
 <link rel="alternate" type="text/plain" title="llms.txt" href="{{ '/llms.txt' | relative_url }}">
@@ -173,7 +173,7 @@ a search box over search.json, a sidebar from _data/nav.yml, and the page's Mark
 <script>
 (() => {
   // a hop and a blink when the page opens, then a different gesture each time the pointer reaches the title
-  const logo = document.querySelector(".brand .logo"), GESTURES = ["g-blink", "g-look", "g-antenna", "g-peek", "g-jump"];
+  const logo = document.querySelector(".brand .logo"), GESTURES = ["g-blink", "g-look", "g-leaf", "g-peek", "g-jump"];
   let next = 0;
   const play = cls => { logo.classList.remove("play", ...GESTURES); void logo.getBoundingClientRect(); logo.classList.add(cls); };
   document.querySelector(".brand").addEventListener("mouseenter", () => { play(GESTURES[next]); next = (next + 1) % GESTURES.length; });

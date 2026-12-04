@@ -167,7 +167,7 @@ function render() {
 $("#about-btn").onclick = openAbout;
 {
   // a hop and a blink when the page opens, then a different gesture each time the pointer reaches the title
-  const logo = $("header .logo"), GESTURES = ["g-blink", "g-look", "g-antenna", "g-peek", "g-jump"];
+  const logo = $("header .logo"), GESTURES = ["g-blink", "g-look", "g-leaf", "g-peek", "g-jump"];
   let next = 0;
   const play = cls => { logo.classList.remove("play", ...GESTURES); void logo.getBoundingClientRect(); logo.classList.add(cls); };
   $("header h1").addEventListener("mouseenter", () => { play(GESTURES[next]); next = (next + 1) % GESTURES.length; });

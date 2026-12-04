@@ -40,7 +40,7 @@ It edits Claude Code's own files, possibly while a session uses them, and every 
 
 ## Brand Commitments
 
-- Name: **cc-profiles**, lowercase. Mascot: two pixel creatures in Claude Code's orange (`docs/assets/logo.svg`), next to the title and in loading states.
+- Name: **cc-profiles**, lowercase. Mascot: two round pixel sprouts with leaves, in blue (`src/cc_profiles/mascot.py`, `docs/assets/logo.svg`), next to the title and in loading states. Never Claude's orange or its creature's shape.
 - Voice: plain English, sentence case, buttons named after their action, concrete numbers, errors that say what happened and what to do (DESIGN.md, *Writing*).
 - GPL-3.0-or-later, open source on GitHub, documentation at cc-profiles.andreaia.com.
 

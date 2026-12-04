@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **A new mascot**: two round blue sprouts with two small leaves on top take the place of the orange creatures, everywhere: the page header and its animations, the loading panels, the favicon, the Mac and Linux app icon, the menu bar icon, the docs site, the README and the plugin's icon. The Claude plugin directory refused the old icon as Claude's logo. Links, focus, primary buttons and switches turn blue with it (contrast measured in both themes).
+- **Cool grey backgrounds**: pages, cards, borders and secondary text move from warm greys to cool ones, in the app, the Mac app and the docs site.
+- **Amber warnings**: what needs a look (a session open, a project in the wrong profile, a plan limit from 75 %, what a plugin can reach) turns amber instead of orange.
+
+### Added
+- **System theme**: About → Theme now offers System next to Dark and Light. It follows macOS's (or the browser's) appearance, and switches with it.
+
 ## [0.8.5] - 2026-12-04
 
 ### Fixed

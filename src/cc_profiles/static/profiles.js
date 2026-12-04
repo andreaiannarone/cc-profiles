@@ -97,7 +97,7 @@ function resetText(iso) {
   return `resets ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 // Used or left, picked in the About panel and kept in localStorage, per browser. The colour
-// follows what is used either way: little left is orange, then red.
+// follows what is used either way: little left is amber, then red.
 const QUOTA_MODES = [["used", "Used"], ["left", "Left"]];
 const quotaMode = () => { try { return localStorage.getItem("cc-profiles.quota") === "left" ? "left" : "used"; } catch { return "used"; } };
 const quotaButtons = () => QUOTA_MODES.map(([k, l]) =>

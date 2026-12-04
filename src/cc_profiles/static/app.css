@@ -1,45 +1,45 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) 2026 Andrea Iannarone */
 :root {
-  --bg: #f6f5f2; --panel: #ffffff; --panel-2: #f0eee9; --line: #e2dfd8;
-  --btn: #e9e6e0; --btn-hover: #f3f1ed;  /* buttons: a shade apart from the cards, lighter on hover */
-  --field: #f7f6f3;  /* text fields and dropdowns: a shade apart from the cards */
-  --text: #1d1c1a; --muted: #6e6a62; --faint: #9b968c;
-  --accent: #c2410c; --accent-soft: #fbe9df; --on-accent: #ffffff;
+  --bg: #f6f8fa; --panel: #ffffff; --panel-2: #eff2f5; --line: #d1d9e0;
+  --btn: #eaeef2; --btn-hover: #f3f5f7;  /* buttons: a shade apart from the cards, lighter on hover */
+  --field: #f6f8fa;  /* text fields and dropdowns: a shade apart from the cards */
+  --text: #1f2328; --muted: #59636e; --faint: #818b98;
+  --accent: #0969da; --accent-soft: #ddf4ff; --on-accent: #ffffff;
   /* profile palette, assigned in config order; "shared" has its own color */
   --p0: #047857; --p0-soft: #ddf3ea; --p1: #1d4ed8; --p1-soft: #e3ebfd; --p2: #be185d; --p2-soft: #fbe2ee;
   --p3: #0f766e; --p3-soft: #d5f2ee; --p4: #4338ca; --p4-soft: #e5e6fb; --p5: #854d0e; --p5-soft: #fbf0d4;
   --shared: #6d28d9; --shared-soft: #ede5fb;
-  --ok: #15803d; --warn: #a84d08; --warn-soft: #fdf1dc; --err: #b91c1c; --err-soft: #fbe3e3;
-  --logo: #d97757; --logo-back: #e9a98c; --logo-eye: #1d1c1a;
+  --ok: #15803d; --warn: #8a5c00; --warn-soft: #fff8c5; --err: #b91c1c; --err-soft: #fbe3e3;
+  --logo: #0969da; --logo-back: #9ecbff; --logo-eye: #ffffff;
   --radius: 10px; --mono: ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #161513; --panel: #1f1e1b; --panel-2: #282723; --line: #353330;
-    --btn: #282723; --btn-hover: #33312d;
-    --field: #1a1917;
-    --text: #ecebe7; --muted: #a29e95; --faint: #75716a;
-    --accent: #fb8a4c; --accent-soft: #3a2418; --on-accent: #1d1c1a;
+    --bg: #0d1117; --panel: #151b23; --panel-2: #212830; --line: #3d444d;
+    --btn: #212830; --btn-hover: #2a313c;
+    --field: #0d1117;
+    --text: #f0f6fc; --muted: #9198a1; --faint: #656c76;
+    --accent: #4493f8; --accent-soft: #121d2f; --on-accent: #1d1c1a;
     --p0: #5fd3a6; --p0-soft: #15332a; --p1: #8fb0ff; --p1-soft: #1c2742; --p2: #f9a8d4; --p2-soft: #3d1a2c;
     --p3: #5eead4; --p3-soft: #123430; --p4: #a5b4fc; --p4-soft: #1f2147; --p5: #fcd34d; --p5-soft: #362a0c;
     --shared: #c4a5ff; --shared-soft: #2a2140;
-    --ok: #4ade80; --warn: #fbbf24; --warn-soft: #3a2c10; --err: #f87171; --err-soft: #3d1a1a;
-    --logo-back: #8a4a33;
+    --ok: #4ade80; --warn: #d29922; --warn-soft: #2e2610; --err: #f87171; --err-soft: #3d1a1a;
+    --logo-back: #1f4f8f;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #161513; --panel: #1f1e1b; --panel-2: #282723; --line: #353330;
-  --btn: #282723; --btn-hover: #33312d;
-  --field: #1a1917;
-  --text: #ecebe7; --muted: #a29e95; --faint: #75716a;
-  --accent: #fb8a4c; --accent-soft: #3a2418; --on-accent: #1d1c1a;
+  --bg: #0d1117; --panel: #151b23; --panel-2: #212830; --line: #3d444d;
+  --btn: #212830; --btn-hover: #2a313c;
+  --field: #0d1117;
+  --text: #f0f6fc; --muted: #9198a1; --faint: #656c76;
+  --accent: #4493f8; --accent-soft: #121d2f; --on-accent: #1d1c1a;
   --p0: #5fd3a6; --p0-soft: #15332a; --p1: #8fb0ff; --p1-soft: #1c2742; --p2: #f9a8d4; --p2-soft: #3d1a2c;
   --p3: #5eead4; --p3-soft: #123430; --p4: #a5b4fc; --p4-soft: #1f2147; --p5: #fcd34d; --p5-soft: #362a0c;
   --shared: #c4a5ff; --shared-soft: #2a2140;
-  --ok: #4ade80; --warn: #fbbf24; --warn-soft: #3a2c10; --err: #f87171; --err-soft: #3d1a1a;
-  --logo-back: #8a4a33;
+  --ok: #4ade80; --warn: #d29922; --warn-soft: #2e2610; --err: #f87171; --err-soft: #3d1a1a;
+  --logo-back: #1f4f8f;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -59,7 +59,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; display: flex; align-i
 .modal .logo { --logo-edge: var(--panel); } .notice .logo { --logo-edge: var(--warn-soft); }
 /* The mascots move in whole pixels (7 units of the 126×84 drawing): a hop each and a blink when the
    page opens; each time the pointer reaches the title, the next of five gestures (g-blink, g-look,
-   g-antenna, g-peek, g-jump); in loading panels they hop in turn. */
+   g-leaf, g-peek, g-jump); in loading panels they hop in turn. */
 .logo { overflow: visible; }
 @keyframes lg-hop { 30% { transform: translateY(-7px); } 70% { transform: translateY(0); } }
 @keyframes lg-blink { 0% { opacity: 0; } 100% { opacity: 1; } }
@@ -78,7 +78,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; display: flex; align-i
   .logo.g-blink .lg-eye { animation: lg-blink2 .9s steps(1); }
   .logo.g-look .m-front .lg-eye { animation: lg-look-r 1.4s steps(1); }
   .logo.g-look .m-back .lg-eye { animation: lg-look-l 1.4s steps(1); }
-  .logo.g-antenna .lg-ant { animation: lg-wiggle .9s steps(1); }
+  .logo.g-leaf .lg-leaf { animation: lg-wiggle .9s steps(1); }
   .logo.g-peek .m-back { animation: lg-peek 1.4s steps(1); }
   .logo.g-jump .m-front, .logo.g-jump .m-back { animation: lg-jump .8s steps(1); }
   .loader .m-front { animation: lg-hop .8s steps(1) infinite; }
@@ -211,7 +211,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .btn:hover { background: var(--btn-hover); }
 /* the logo's orange in both themes, with the eyes' dark text (5.45:1; white would be 3.1:1) */
 .btn.primary { background: var(--logo); border-color: var(--logo); color: var(--logo-eye); }
-.btn.primary:hover { background: color-mix(in srgb, var(--logo) 80%, white); border-color: color-mix(in srgb, var(--logo) 80%, white); }  /* #e19279: 6.96:1 */
+.btn.primary:hover { background: color-mix(in srgb, var(--logo) 85%, black); border-color: color-mix(in srgb, var(--logo) 85%, black); }  /* #0859b9: 6.69:1 */
 .btn.danger { color: var(--err); }
 .btn.small { padding: 3px 9px; font-size: 12.5px; }
 .btn:disabled { opacity: .5; cursor: default; }
@@ -448,7 +448,7 @@ details.slscript pre { max-height: 320px; overflow: auto; margin: 8px 0 0; paddi
 .iconbtn.has-update::after { content: ""; position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--logo); border: 2px solid var(--bg); }
 /* an update is out: the logo's orange, with the eyes' dark text (5.45:1; white would be 3:1) */
 .btn.update-on { background: var(--logo); border-color: var(--logo); color: var(--logo-eye); font-weight: 600; }
-.btn.update-on:hover { background: color-mix(in srgb, var(--logo) 80%, white); border-color: color-mix(in srgb, var(--logo) 80%, white); }
+.btn.update-on:hover { background: color-mix(in srgb, var(--logo) 85%, black); border-color: color-mix(in srgb, var(--logo) 85%, black); }
 .drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 15; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100vw); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -20px 0 60px rgba(0,0,0,.2); overflow-y: auto; z-index: 16; }
 .drawer .dh { position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: calc(16px + var(--titlebar, 0px)) 20px 16px; background: var(--bg); border-bottom: 1px solid var(--line); z-index: 1; }

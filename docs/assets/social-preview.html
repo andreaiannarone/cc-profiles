@@ -12,31 +12,31 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
   body {
-    background: #161513;
-    color: #ecebe7;
+    background: #0d1117;
+    color: #f0f6fc;
     font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
     position: relative;
   }
   /* a warm glow behind the screenshot, so the card does not feel flat */
   body::before {
     content: ""; position: absolute; right: -160px; top: -120px; width: 900px; height: 900px;
-    background: radial-gradient(circle, rgba(217, 119, 87, .22), rgba(217, 119, 87, 0) 62%);
+    background: radial-gradient(circle, rgba(9, 105, 218, .28), rgba(9, 105, 218, 0) 62%);
   }
   .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 500px; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
   .logo { width: 440px; display: block; }
   h1 { margin: 0; font-size: 38px; line-height: 1.22; font-weight: 650; letter-spacing: -0.01em; }
-  h1 em { font-style: normal; color: #fb8a4c; }
+  h1 em { font-style: normal; color: #4493f8; }
   .facts { display: flex; flex-wrap: wrap; gap: 8px; }
-  .facts span { font-size: 17px; color: #a29e95; border: 1px solid #353330; border-radius: 99px; padding: 5px 12px; }
-  .install { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 21px; color: #ecebe7; background: #1f1e1b; border: 1px solid #353330; border-radius: 10px; padding: 12px 16px; align-self: flex-start; }
-  .install b { color: #fb8a4c; font-weight: 400; }
+  .facts span { font-size: 17px; color: #9198a1; border: 1px solid #3d444d; border-radius: 99px; padding: 5px 12px; }
+  .install { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 21px; color: #f0f6fc; background: #151b23; border: 1px solid #3d444d; border-radius: 10px; padding: 12px 16px; align-self: flex-start; }
+  .install b { color: #4493f8; font-weight: 400; }
   .shot {
     position: absolute; left: 616px; top: 110px; width: 780px;
-    border-radius: 14px; border: 1px solid #353330; overflow: hidden;
+    border-radius: 14px; border: 1px solid #3d444d; overflow: hidden;
     box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
   }
-  .shot .bar { height: 30px; background: #1f1e1b; border-bottom: 1px solid #353330; display: flex; align-items: center; gap: 7px; padding-left: 14px; }
-  .shot .bar i { width: 11px; height: 11px; border-radius: 50%; background: #353330; display: block; }
+  .shot .bar { height: 30px; background: #151b23; border-bottom: 1px solid #3d444d; display: flex; align-items: center; gap: 7px; padding-left: 14px; }
+  .shot .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3d444d; display: block; }
   .shot img { display: block; width: 100%; }
 </style>
 </head>

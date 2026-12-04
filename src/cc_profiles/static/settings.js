@@ -504,16 +504,18 @@ function bindKeys() {
 }
 
 // ---------- theme ----------
-// Dark unless Light is picked: data-theme on <html>, which the CSS variables and the script in
-// <head> read. The choice is kept in localStorage, per browser; an old "system" counts as dark.
-const THEMES = [["dark", "Dark"], ["light", "Light"]];
-const savedTheme = () => { try { return localStorage.getItem("cc-profiles.theme") === "light" ? "light" : "dark"; } catch { return "dark"; } };
+// Dark unless another is picked: data-theme on <html>, which the CSS variables and the script in
+// <head> read. "system" is neither light nor dark, so the CSS follows prefers-color-scheme: the
+// system's appearance, live. The choice is kept in localStorage, per browser.
+const THEMES = [["dark", "Dark"], ["light", "Light"], ["system", "System"]];
+const themeName = v => v === "light" || v === "system" ? v : "dark";
+const savedTheme = () => { try { return themeName(localStorage.getItem("cc-profiles.theme")); } catch { return "dark"; } };
 function setTheme(v) {
-  v = v === "light" ? "light" : "dark";
+  v = themeName(v);
   try { localStorage.setItem("cc-profiles.theme", v); } catch {}
   document.documentElement.setAttribute("data-theme", v);
 }
-// The picker in the About panel: Dark, Light
+// The picker in the About panel: Dark, Light, System
 const themeButtons = () => THEMES.map(([k, l]) =>
   `<button data-theme-set="${k}" class="${savedTheme() === k ? "on" : ""}" aria-pressed="${savedTheme() === k}">${l}</button>`).join("");
 function bindTheme(seg) {
