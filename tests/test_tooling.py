@@ -90,7 +90,9 @@ def test_plugin_marketplace_manifests():
     for text in (manifest["description"], entry["description"], command):
         assert "install cc-profiles" not in text and "| sh" not in text
     assert set(manifest) <= {"name", "displayName", "version", "description", "author", "homepage", "repository",
-                             "privacyPolicyUrl", "license", "keywords"}
+                             "documentationUrl", "privacyPolicyUrl", "license", "keywords"}
+    # without documentationUrl the directory took the README's first link, the logo
+    assert manifest["documentationUrl"] == manifest["homepage"]
 
 
 # The only files of the docs site that are Liquid by design: everything else is rendered as written.

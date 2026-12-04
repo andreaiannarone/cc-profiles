@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **Claude Code plugin**: the plugin directory's listing linked the logo as the documentation, a guess from the README. The plugin now names the documentation site (`documentationUrl`).
+
 ## [0.8.4] - 2026-12-03
 
 ### Fixed
