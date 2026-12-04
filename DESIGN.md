@@ -26,10 +26,10 @@ All colors are custom properties on `:root`. Dark mode redefines the same proper
 | `--faint` | `#818b98` | `#656c76` | hover borders |
 | `--accent` / `--accent-soft` | `#0969da` / `#ddf4ff` | `#4493f8` / `#121d2f` | active tab, focus, links, switches that are on, selection (primary buttons use `--logo`) |
 | `--on-accent` | `#ffffff` | `#1d1c1a` | text on `--accent`; in dark mode the blue is light, so the text turns dark |
-| `--p0` … `--p5` (+ `-soft`) | green, blue, pink, teal, indigo, amber | lighter versions | profile badges, assigned by the profile's position in the config |
+| `--p0` … `--p5` (+ `-soft`) | green, blue, pink, teal, indigo, cyan | lighter versions | profile badges, assigned by the profile's position in the config |
 | `--shared` / `--shared-soft` | `#6d28d9` / `#ede5fb` | `#c4a5ff` / `#2a2140` | the "All profiles" badge |
 | `--ok` | `#15803d` | `#4ade80` | passed checks, "✓ all good" |
-| `--warn` / `--warn-soft` | `#8a5c00` / `#fff8c5` | `#d29922` / `#2e2610` | fixable problems, "session open" |
+| `--warn` / `--warn-soft` | `#7a45d6` / `#f3edfd` | `#ab7df8` / `#271f3d` | fixable problems, plan limits from 75 % ("session open" is grey: it is news, not a problem) |
 | `--err` / `--err-soft` | `#b91c1c` / `#fbe3e3` | `#f87171` / `#3d1a1a` | errors, missing folders, destructive actions, tab counters |
 | `--logo` / `--logo-back` / `--logo-eye` | `#0969da` / `#9ecbff` / `#ffffff` | `#0969da` / `#1f4f8f` / `#ffffff` | the two pixel mascots next to the page title and in loading panels, the primary buttons and switches (same colors as `docs/assets/logo.svg`, set in `mascot.py`) |
 
@@ -71,12 +71,12 @@ Rules:
 | Health check | `.check.ok` `.warn` `.error` | ✓ ! ✕ icon in a 16px column |
 | Modal | `modal({ title, sub, body, actions })` | closes with Esc, a click outside, or Cancel; the first field gets focus; actions without a `label` do not appear in the footer |
 | Typed confirmation | "Type *Name* to confirm" field | only for the biggest operations (deleting a profile): the button stays disabled until the text matches |
-| Plan preview | `planDetails(items, to)` → `<details>` with `ul.plan` | "Show the N files and folders it touches", one line per item with its action; `li.conflict` in amber. Used by move, delete profile, share and separate |
+| Plan preview | `planDetails(items, to)` → `<details>` with `ul.plan` | "Show the N files and folders it touches", one line per item with its action; `li.conflict` in violet. Used by move, delete profile, share and separate |
 | Apply to all | `applyAll(title, preview, intro, okLabel, post)` | confirmation listing the profiles that change (with the old → new detail) and the ones skipped with the reason; says that one Restore undoes it all |
 | Danger box | `.danger-box` | red border and background, for a risk to read before confirming (e.g. an open session) |
 | Notice | `.notice` | a bar above the profiles for a system-level state (Claude Code missing, installing, not in `PATH`) |
 | Drawer | `.drawer` | right side panel for the About information; sticky header with Refresh and Close |
-| Setting row | `.srow` | three columns: name and help · input with a badge for the file it comes from (`settings.local.json` in amber, because it wins) and × · the other profiles' values with *copy*. A changed row gets `.changed` (a blue bar on the left); nothing is saved until the bar below |
+| Setting row | `.srow` | three columns: name and help · input with a badge for the file it comes from (`settings.local.json` in violet, because it wins) and × · the other profiles' values with *copy*. A changed row gets `.changed` (a blue bar on the left); nothing is saved until the bar below |
 | Save bar | `.savebar#gen-bar` | sticky at the bottom of Settings → General while there are unsaved changes: "N unsaved changes" with **Cancel** and **Save changes**, which saves them all in one backup |
 | Small segmented control | `.seg.small` | as tall as a `.btn.small`, for a choice that sits among small buttons (the theme in About) |
 | Status line editor | `.slpresets`, `.slgrid`, `.slparts`, `.slpreview`, `.slopts`, `.slsep` | a row of preset `.chip`s (the one matching the draft is `.on`; a click fills the draft, never saves); a list of pieces (grip, checkbox, brackets select, sample, ↑↓) in line order, ticked ones first; side controls as `.seg` (separator, brackets for all, rate limits); a terminal-like preview rendering the script's ANSI colors; *Save status line* enabled only with changes |

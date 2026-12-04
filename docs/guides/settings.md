@@ -75,7 +75,7 @@ Changes in **General** are not saved one by one: each changed row is marked, and
 
 For each setting you see:
 
-- **where the value comes from**: `settings.local.json` (amber, because it wins over `settings.json`), `settings.json`, `.claude.json`, or *default*. Saving writes to the file the value comes from, so a change is never hidden by a local override.
+- **where the value comes from**: `settings.local.json` (violet, because it wins over `settings.json`), `settings.json`, `.claude.json`, or *default*. Saving writes to the file the value comes from, so a change is never hidden by a local override.
 - **×** to go back to the default (the setting is removed when you save).
 - **the other profiles' values**, with *copy* to take one.
 - **Apply to all…**, when another profile has a different value: gives every other profile the value saved in this one.
