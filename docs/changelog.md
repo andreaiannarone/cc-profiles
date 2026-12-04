@@ -3,6 +3,11 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.8.5] - 2026-12-04
+
+**Fixed**
+- **Claude Code plugin**: the plugin directory's listing linked the logo as the documentation, a guess from the README. The plugin now names the documentation site (`documentationUrl`).
+
 ## [0.8.4] - 2026-12-03
 
 **Fixed**
@@ -530,6 +535,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.8.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.1...v0.8.2
