@@ -1,6 +1,18 @@
 {
  "releases": [
   {
+   "version": "0.8.5",
+   "date": "2026-12-04",
+   "sections": [
+    {
+     "title": "Fixed",
+     "items": [
+      "**Claude Code plugin**: the plugin directory's listing linked the logo as the documentation, a guess from the README. The plugin now names the documentation site (`documentationUrl`)."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.8.4",
    "date": "2026-12-03",
    "sections": [
@@ -152,18 +164,6 @@
      "title": "Changed",
      "items": [
       "`install.sh` refuses to run with `sudo` (on macOS it would fill your home folder with files owned by root), runs nothing if its download was cut short, says how to open the Mac app, and, when Claude Code is not installed, how to install it."
-     ]
-    }
-   ]
-  },
-  {
-   "version": "0.7.5",
-   "date": "2026-11-11",
-   "sections": [
-    {
-     "title": "Fixed",
-     "items": [
-      "Opened from the Mac app, cc-profiles said \"Claude Code is installed, but your terminal cannot find it\" although the terminal found it: apps opened from the Finder or the Dock get a minimal `PATH` from macOS, without the lines of `~/.zshrc`, and cc-profiles looked there. It now asks your login shell for the `PATH` a new terminal gets. The same went for the note that `~/.local/bin` is not in your `PATH` after creating or importing a profile."
      ]
     }
    ]
