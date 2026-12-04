@@ -78,10 +78,28 @@ def san(path):
     return re.sub(r"[^A-Za-z0-9]", "-", str(path))
 
 
+# Each pytest-xdist worker takes its ports from a range of its own, below the system's
+# ephemeral ports (Linux from 32768, macOS from 49152), and never hands one out twice.
+# With bind(0) a port given to one test could go, once released, to another worker's
+# server; a test that runs `cc-profiles stop` or `uninstall --port` on a port where it
+# expects nothing then stopped that server in the middle of its test (connection reset).
+PORT_BASE, PORT_SPAN, PORT_RANGES = 20000, 500, 24
+_ports = {"next": 0}
+
+
 def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").lstrip("gw") or 0)
+    start = PORT_BASE + (worker % PORT_RANGES) * PORT_SPAN
+    for _ in range(PORT_SPAN):
+        port = start + _ports["next"] % PORT_SPAN
+        _ports["next"] += 1
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+            except OSError:  # taken by something else on the machine
+                continue
+            return port
+    raise RuntimeError(f"no free port in {start}-{start + PORT_SPAN - 1}")
 
 
 class FakeHome:
