@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 
 from . import __version__
 from . import core
+from . import mascot
 from .core import ApiError, STATIC_DIR, TOKEN, _lock, abort_open_backups, check_profile_folders
 from .projects import (list_projects, merge_plan, move_plan, op_delete, op_merge, op_move, op_project_share, op_relink,
                        op_rule, project_share_plan)
@@ -146,22 +147,11 @@ class Server(ThreadingHTTPServer):
 
 # ---------------------------------------------------------------------------
 # Favicon as PNG and ICO. The page links an inline SVG, which Safari ignores: it
-# wants a PNG or /favicon.ico. Drawn here from the mascot of docs/assets/favicon.svg,
+# wants a PNG or /favicon.ico. Drawn here from mascot.py, as docs/assets/favicon.svg,
 # so the repo holds no binary copy that could drift.
 # ---------------------------------------------------------------------------
-MASCOT = ("............",
-          "......#.....",
-          ".....#......",
-          "..########..",
-          ".##########.",
-          ".##o####o##.",
-          ".##o####o##.",
-          ".##########.",
-          ".##########.",
-          ".##########.",
-          "..##....##..",
-          "............")
-MASCOT_COLORS = {"#": (0xd9, 0x77, 0x57, 255), "o": (0x1d, 0x1c, 0x1a, 255)}
+MASCOT = mascot.favicon_grid()
+MASCOT_COLORS = {"#": mascot.rgb(mascot.FRONT) + (255,), "o": mascot.rgb(mascot.EYE) + (255,)}
 
 
 def mascot_png(scale, background=None):

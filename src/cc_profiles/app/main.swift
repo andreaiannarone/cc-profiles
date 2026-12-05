@@ -95,10 +95,10 @@ func parseColor(_ css: String) -> NSColor? {
     return NSColor(srgbRed: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, alpha: 1)
 }
 
-/// The mascot of the favicon, as a menu bar icon (a template: macOS colors it).
+/// The mascot of the favicon (mascot.py's DRAWING, eyes left out), as a menu bar icon (a template: macOS colors it).
 func mascotImage() -> NSImage {
-    let grid = ["......#.....", ".....#......", "..########..", ".##########.", ".##.####.##.", ".##.####.##.",
-                ".##########.", ".##########.", ".##########.", "..##....##.."]
+    let grid = ["....##.##...", "......#.....", "...######...", "..########..", ".##.####.##.", ".##.####.##.",
+                ".##########.", ".##########.", "..########..", "..##....##.."]
     let cell: CGFloat = 1.5
     let image = NSImage(size: NSSize(width: 12 * cell, height: CGFloat(grid.count) * cell + 2), flipped: true) { _ in
         NSColor.black.setFill()
@@ -292,14 +292,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let button = retry ? "<p><a class=\"b\" href=\"\(retryScheme):retry\">Try again</a></p>" : ""
         let html = """
             <!doctype html><meta charset="utf-8"><title>cc-profiles</title><style>
-            :root { color-scheme: dark; --bg: #161513; --ink: #ecebe8; --dim: #a19d96; --accent: #d97757; }
+            :root { color-scheme: dark; --bg: #0d1117; --ink: #f0f6fc; --dim: #9198a1; --accent: #4493f8; }
             body { margin: 0; height: 100vh; display: grid; place-items: center; background: var(--bg);
               color: var(--ink); font: 14px/1.5 -apple-system, system-ui, sans-serif; }
             main { max-width: 560px; padding: 24px; }
             h1 { font-size: 18px; margin: 0 0 8px; }
             pre { white-space: pre-wrap; color: var(--dim); font: 12px/1.5 ui-monospace, Menlo, monospace; }
             .b { display: inline-block; padding: 6px 14px; border-radius: 6px; background: var(--accent);
-              color: #fff; text-decoration: none; }
+              color: #1d1c1a; text-decoration: none; }
             </style><main><h1>\(escapeHTML(title))</h1><pre>\(escapeHTML(detail))</pre>\(button)</main>
             """
         web.loadHTMLString(html, baseURL: nil)

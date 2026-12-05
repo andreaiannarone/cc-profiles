@@ -52,6 +52,8 @@ The ⓘ button at the top right opens a panel with:
 
 On macOS the cc-profiles card also says whether the [Mac app](../mac-app.md) is in Applications: **Add Mac app** creates it, and **Update Mac app** shows when it is from another version or uses another port than this server. Both make a backup.
 
+The **cc-profiles settings** card holds the app's own choices, kept in your browser. **Theme** is **Dark** (the default), **Light**, or **System**, which follows your computer's appearance and switches with it.
+
 Below them, **What's new** shows the release notes of the last versions, and **Report a problem…** opens a bug report on GitHub with the versions of cc-profiles, Claude Code, Python and your system already filled in. Nothing is sent until you submit the form, and you can read and change every field first.
 
 ## What's new after an update
@@ -60,7 +62,7 @@ The release notes come with the app: after cc-profiles updates, from the app or 
 
 ## Updating cc-profiles
 
-cc-profiles asks PyPI for its latest version by itself, at most once a day: a few seconds after it starts, and again every day while it runs. When a newer version exists, the ⓘ button gets an orange dot, a notice says so once for each new version, and the **Update** button at the top of the About panel, next to **Refresh**, lights up in the logo's orange (it stays grey and cannot be clicked while cc-profiles is up to date). The line at the bottom of the panel says which version is available. Nothing is installed until you click. At the bottom of the About panel, **Check for updates** asks PyPI right away.
+cc-profiles asks PyPI for its latest version by itself, at most once a day: a few seconds after it starts, and again every day while it runs. When a newer version exists, the ⓘ button gets a blue dot, a notice says so once for each new version, and the **Update** button at the top of the About panel, next to **Refresh**, lights up in the logo's blue (it stays grey and cannot be clicked while cc-profiles is up to date). The line at the bottom of the panel says which version is available. Nothing is installed until you click. At the bottom of the About panel, **Check for updates** asks PyPI right away.
 
 The check sends PyPI only a request for the version, and PyPI sees your IP address. To turn it off, untick **Check for updates automatically, once a day** in the About panel, under **cc-profiles settings** (it writes `"update_check": false` in `config.json`): then cc-profiles asks only when you click. Apart from this check, cc-profiles reaches the internet only to read your plan limits from Anthropic (with each profile's own sign-in), to ask GitHub's public API for commit identities, and to run the Claude Code installer when you click **Install**: see [Security](https://github.com/andreaiannarone/cc-profiles#security).
 

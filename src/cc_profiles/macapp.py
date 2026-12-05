@@ -12,7 +12,7 @@ import sys
 import tempfile
 import zlib
 
-from . import __version__, core
+from . import __version__, core, mascot
 from .core import CONFIG_FILE, HOME, ApiError, Backup, find_tool, load_config, pretty, write_json
 
 # ---------------------------------------------------------------------------
@@ -284,25 +284,14 @@ def ensure_app():
 
 
 # ---------------------------------------------------------------------------
-# The icon: the two mascots of docs/assets/logo-mark.svg on a rounded square, drawn here
-# like the favicons in web.py, so the repo holds no binary copy that could drift.
+# The icon: the two mascots of mascot.py (as in docs/assets/logo-mark.svg) on a rounded square,
+# drawn here like the favicons in web.py, so the repo holds no binary copy that could drift.
 # ---------------------------------------------------------------------------
-LOGO = ("............b.....",
-        "...........b......",
-        "......#.bbbbbbbb..",
-        ".....#.....bbbbbb.",
-        "..########..bbobb.",
-        ".##########.bbobb.",
-        ".##o####o##.bbbbb.",
-        ".##o####o##.bbbbb.",
-        ".##########.bbbbb.",
-        ".##########...bb..",
-        ".##########.......",
-        "..##....##........")
-LOGO_COLORS = {"#": (0xe0, 0x7d, 0x5b), "b": (0xa8, 0x5e, 0x44), "o": (0x1d, 0x1c, 0x1a)}
-TILE_TOP, TILE_BOTTOM = (0x45, 0x3b, 0x34), (0x1f, 0x1b, 0x18)  # warm charcoal, lit from above
-RIM_TOP, RIM_BOTTOM = (0x9a, 0x84, 0x72), (0x2c, 0x27, 0x23)    # the edge catches the light at the top
-FLOOR, GLOW = 0.5, (0x7a, 0x50, 0x3c, 0.7)  # the shadow under the mascots; the warm light behind them
+LOGO = tuple(row.replace("e", "o") for row in mascot.pair_grid())
+LOGO_COLORS = {"#": mascot.rgb(mascot.FRONT), "b": mascot.rgb(mascot.BACK_DARK), "o": mascot.rgb(mascot.EYE)}
+TILE_TOP, TILE_BOTTOM = (0x34, 0x3b, 0x46), (0x16, 0x1a, 0x21)  # cool charcoal, lit from above
+RIM_TOP, RIM_BOTTOM = (0x74, 0x84, 0x9a), (0x22, 0x27, 0x2e)    # the edge catches the light at the top
+FLOOR, GLOW = 0.5, (0x2c, 0x4a, 0x7a, 0.7)  # the shadow under the mascots; the blue light behind them
 
 
 def icon_png(side):
@@ -316,7 +305,7 @@ def icon_png(side):
     ly = (side - cell * len(LOGO)) // 2 + cell // 3
     # (centre x, centre y, radius x, radius y, strength): a shadow under each mascot, light behind them
     pools = [(lx + cell * 6, ly + cell * 12, cell * 5.5, max(2.0, cell * 0.7), -FLOOR),
-             (lx + cell * 15, ly + cell * 10, cell * 2.8, max(2.0, cell * 0.5), -FLOOR)]
+             (lx + cell * 12, ly + cell * 10, cell * 4.5, max(2.0, cell * 0.5), -FLOOR)]
     glow = (center, ly + cell * 6, 300 * k, 230 * k, GLOW[3])
 
     def dist(x, y):

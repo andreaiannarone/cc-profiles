@@ -73,7 +73,18 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     page.click('#ab-theme [data-theme-set="light"]')  # the theme is picked in the About panel
     assert page.get_attribute("html", "data-theme") == "light"
     assert page.get_attribute('#ab-theme [data-theme-set="light"]', "aria-pressed") == "true"
-    assert page.eval_on_selector_all("#ab-theme [data-theme-set]", "bs => bs.map(b => b.textContent)") == ["Dark", "Light"]
+    assert page.eval_on_selector_all("#ab-theme [data-theme-set]", "bs => bs.map(b => b.textContent)") == ["Dark", "Light", "System"]
+    # System follows the system's appearance, live (prefers-color-scheme)
+    page.click('#ab-theme [data-theme-set="system"]')
+    assert page.get_attribute("html", "data-theme") == "system"
+    bg = lambda: page.evaluate("getComputedStyle(document.body).backgroundColor")
+    page.emulate_media(color_scheme="light")
+    light = bg()
+    page.emulate_media(color_scheme="dark")
+    assert bg() != light
+    page.reload()
+    assert page.get_attribute("html", "data-theme") == "system"  # kept, and set before the page draws
+    page.click("#about-btn")
     page.click('#ab-theme [data-theme-set="dark"]')
     assert page.get_attribute("html", "data-theme") == "dark"
     assert "cc-profiles" in page.inner_text(".drawer")
