@@ -1,6 +1,24 @@
 {
  "releases": [
   {
+   "version": "0.8.7",
+   "date": "2026-12-05",
+   "sections": [
+    {
+     "title": "Changed",
+     "items": [
+      "**A darker dark theme**: the page, cards, buttons and borders are close to black, with a hint of blue; text fields keep the earlier shade, so they stand apart. In the app, the Mac app's error page, the docs site and the plugin's icon."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "Docs site: tables fill the page width instead of being only as wide as their text; a table wider than a phone screen still scrolls on its own."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.8.6",
    "date": "2026-12-05",
    "sections": [
@@ -146,24 +164,6 @@
      "items": [
       "Messages at the bottom right are easier to see: one width for all, a panel lifted off the page, with an icon, a solid **Undo** button and a close button (×) on one line. The backup's path moved to the message's tooltip, and Undo's tooltip names the operation it undoes.",
       "A click elsewhere in the page no longer hides the message with Undo: it goes away by itself, with its close button, or at the next change."
-     ]
-    }
-   ]
-  },
-  {
-   "version": "0.7.7",
-   "date": "2026-11-11",
-   "sections": [
-    {
-     "title": "Fixed",
-     "items": [
-      "**Undo could undo the wrong operation.** A message with Undo stays on screen while the pointer is on it, so after two changes in a row two of them could be stacked, and Undo on the older one put back the files of an operation that was no longer the last. Now only the last operation has Undo, and only until you move on: a click anywhere else in the page, or the next change, takes the message with Undo away. The button names what it undoes (**Undo: GitHub settings of Work**), and if something else was done in the meantime, in another tab or by cc-profiles itself, it asks first, with the same warning as Backups → **Restore**."
-     ]
-    },
-    {
-     "title": "Added",
-     "items": [
-      "Profiles → GitHub shows, under each profile's fields, who its commits go out as now, with a ✓ when the email is the account's address, and a warning with **Use &lt;account&gt;'s** when it is not: an identity changed by mistake shows up there instead of in the history of your projects."
      ]
     }
    ]

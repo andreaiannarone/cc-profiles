@@ -3,6 +3,14 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.8.7] - 2026-12-05
+
+**Changed**
+- **A darker dark theme**: the page, cards, buttons and borders are close to black, with a hint of blue; text fields keep the earlier shade, so they stand apart. In the app, the Mac app's error page, the docs site and the plugin's icon.
+
+**Fixed**
+- Docs site: tables fill the page width instead of being only as wide as their text; a table wider than a phone screen still scrolls on its own.
+
 ## [0.8.6] - 2026-12-05
 
 **Changed**
@@ -545,6 +553,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.8.7]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.3...v0.8.4
