@@ -125,6 +125,8 @@ struct Quota {
     let email: String
     let title: String
     let limits: [Limit]
+    var next: String? = nil              // near the limit: "Work (claude-work), 12 % used", the profile to go on in
+    var warn = 90                        // the warning line, chosen in the About panel
     var summary: String { limits.map { "\($0.label) \($0.percent)%" }.joined(separator: " · ") + " used" }
 }
 
@@ -775,6 +777,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 limits.target = self
                 limits.toolTip = "Open the Profiles tab"
                 menu.addItem(limits)
+                if let next = account.next {
+                    let go = NSMenuItem(title: "Go on in \(next)", action: #selector(openProfiles), keyEquivalent: "")
+                    go.target = self
+                    go.toolTip = "Near the limit: start Claude Code in this profile"
+                    menu.addItem(go)
+                }
             }
         }
         refreshQuota()
@@ -804,13 +812,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         page("document.querySelector('#tabs button[data-tab=\"profiles\"]')?.click()")
     }
 
-    // MARK: plan limits: the 5-hour window's use next to the menu bar icon, a notification at 90 %
+    // MARK: plan limits: the 5-hour window's use next to the menu bar icon, a notification at the warning line
 
     /// Each signed-in account's limits, from the server: it reads the sign-in and asks claude.ai
     /// (at most every five minutes); the app never sees a token. Called from any thread.
     func fetchQuota() -> [Quota]? {
         guard let accounts = (api("/api/accounts", wait: 5) as? [String: Any])?["accounts"] as? [[String: Any]] else { return nil }
-        return accounts.compactMap { account in
+        var fetched: [Quota] = accounts.compactMap { account in
             guard let id = account["quota_profile"] as? String,
                   let path = "/api/quota?profile=\(id)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                   let answer = api(path, wait: 12) as? [String: Any], answer["state"] as? String == "ok",
@@ -821,6 +829,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                          limits: limits.map { Limit(label: $0["label"] as? String ?? "", percent: ($0["percent"] as? NSNumber)?.intValue ?? 0,
                                                     resets: $0["resets_at"] as? String ?? "") })
         }
+        // near the limit: the profile to go on in, picked by the server with the strategy of the About panel
+        if let sw = api("/api/quota/switch", wait: 12) as? [String: Any] {
+            let warn = (sw["warn"] as? NSNumber)?.intValue ?? 90
+            let near = sw["accounts"] as? [[String: Any]] ?? []
+            for i in fetched.indices {
+                fetched[i].warn = warn
+                guard let to = near.first(where: { $0["email"] as? String == fetched[i].email })?["to"] as? [String: Any],
+                      let label = to["label"] as? String else { continue }
+                let command = to["command"] as? String ?? ""
+                let used = (to["used"] as? NSNumber)?.intValue ?? 0
+                fetched[i].next = command.isEmpty ? "\(label), \(used) % used" : "\(label) (\(command)), \(used) % used"
+            }
+        }
+        return fetched
     }
 
     func refreshQuota() {
@@ -837,7 +859,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         statusItem?.button?.imagePosition = .imageLeading
         statusItem?.button?.toolTip = (["cc-profiles"] + fetched.map { "\($0.title): \($0.summary)" }).joined(separator: "\n")
         for account in fetched {
-            for limit in account.limits where limit.percent >= 90 {
+            for limit in account.limits where limit.percent >= account.warn {
                 notifyQuota(account, limit)
             }
         }
@@ -889,7 +911,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "\(limit.percent)% of the \(limit.label == "5 h" ? "5-hour" : limit.label.lowercased()) limit used"
-            content.body = "\(account.title). Click to see the plan limits."
+            content.body = account.next.map { "\(account.title). Go on in \($0)." } ?? "\(account.title). Click to see the plan limits."
             content.userInfo = ["tab": "profiles"]
             center.add(UNNotificationRequest(identifier: "quota-\(key)", content: content, trigger: nil))
         }

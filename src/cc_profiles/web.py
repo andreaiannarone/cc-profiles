@@ -100,7 +100,7 @@ from .conversations import (
     op_conversation_move,
 )
 from .usage import usage, usage_csv
-from .quota import list_accounts, quota, quota_history
+from .quota import list_accounts, op_quota_prefs, quota, quota_history, quota_prefs, quota_switch
 from .search import compare, search
 from .newprofile import op_create_profile
 from .transfer import IMPORT_MAX, export_profile, op_import_profile
@@ -319,6 +319,8 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/quota": lambda: quota(q["profile"], q.get("fresh") == "1"),
                 "/api/accounts": lambda: list_accounts(),
                 "/api/quota/history": lambda: quota_history(),
+                "/api/quota/prefs": lambda: quota_prefs(),
+                "/api/quota/switch": lambda: quota_switch(),
                 "/api/compare": lambda: compare(q["a"], q["b"]),
                 "/api/projects/merge/preview": lambda: merge_plan(q["project"], q["profile"], q["into"]),
                 "/api/projects/move/preview": lambda: move_plan(q["project"], q["from"], q["to"]),
@@ -437,6 +439,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/terminal": lambda: op_set_terminal(b.get("terminal", "")),
                 "/api/terminal/open": lambda: op_open_terminal(b.get("project"), b.get("profile"), b.get("path")),
                 "/api/update/auto": lambda: op_update_check(b.get("enabled")),
+                "/api/quota/prefs": lambda: op_quota_prefs(b.get("warn"), b.get("strategy")),
                 "/api/skills/save": lambda: op_skill_save(b["profile"], b["name"], b["content"]),
                 "/api/skills/create": lambda: op_skill_create(b["profile"], b["name"], b.get("description", "")),
                 "/api/skills/delete": lambda: op_skill_delete(b["profile"], b["name"]),

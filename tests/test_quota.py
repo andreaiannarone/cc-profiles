@@ -17,7 +17,16 @@ NEW = {"five_hour": {"utilization": 99.0}, "limits": [
     {"kind": "something_new", "percent": 5}]}
 OLD = {"five_hour": {"utilization": 91.0, "resets_at": "2026-11-01T19:30:00+00:00"},
        "seven_day": {"utilization": 40.0, "resets_at": None}, "seven_day_opus": None}
-ANSWERS = {"tok-new": (200, NEW), "tok-old": (200, OLD), "tok-401": (401, {}), "tok-429": (429, {}),
+def usage(session, week, week_resets):
+    return {"limits": [{"kind": "session", "percent": session, "resets_at": "2026-11-01T19:30:00+00:00"},
+                       {"kind": "weekly_all", "percent": week, "resets_at": week_resets}]}
+
+
+ANSWERS = {"tok-hot": (200, usage(95, 50, "2026-11-06T10:00:00+00:00")),
+           "tok-soon": (200, usage(30, 60, "2026-11-03T10:00:00+00:00")),
+           "tok-free": (200, usage(10, 20, "2026-11-09T10:00:00+00:00")),
+           "tok-full": (200, usage(40, 97, "2026-11-02T10:00:00+00:00")),
+           "tok-new": (200, NEW), "tok-old": (200, OLD), "tok-401": (401, {}), "tok-429": (429, {}),
            "tok-empty": (200, {"limits": []})}
 
 
@@ -164,3 +173,68 @@ def test_accounts_with_their_profiles(home, app_factory, claude_ai):
     assert team["profiles"][0]["sign_in"] == "signed_out" and team["quota_profile"] is None
     assert "tok-" not in json.dumps(r) and seen == []  # listing asks claude.ai nothing
     assert home.snapshot() == before
+
+
+def test_near_the_limit_names_the_profile_to_go_on_in(home, app_factory, claude_ai):
+    """An account at the warning line gets a profile of another account with room, picked by the
+    strategy; the line and the strategy are kept in config.json, with a backup."""
+    url, _ = claude_ai
+    signed_in(home, "", "hot@example.com", "tok-hot")
+    signed_in(home, "soon", "soon@example.com", "tok-soon")
+    signed_in(home, "free", "free@example.com", "tok-free")
+    signed_in(home, "full", "full@example.com", "tok-full")
+    app = app_factory(CC_PROFILES_USAGE_URL=url)
+    ids = {p["dir"].split("/")[-1]: p for p in app.get("/api/profiles")}
+
+    prefs = app.get("/api/quota/prefs")
+    assert (prefs["warn"], prefs["strategy"]) == (90, "most")
+    sw = app.get("/api/quota/switch")
+    near = {a["email"]: a for a in sw["accounts"]}
+    assert set(near) == {"hot@example.com", "full@example.com"}  # 95 % of 5 hours, 97 % of the week
+    assert near["hot@example.com"]["near"] == [{"label": "5 h", "percent": 95, "resets_at": "2026-11-01T19:30:00+00:00"}]
+    to = near["hot@example.com"]["to"]
+    free = ids[".claude-free"]
+    assert to == {"profile": free["id"], "label": free["label"], "command": free["command"], "email": "free@example.com",
+                  "name": "", "used": 20, "week_resets": "2026-11-09T10:00:00+00:00"}  # most left
+    assert near["full@example.com"]["to"]["email"] == "free@example.com"
+
+    before = home.snapshot()
+    config = home.path(".cc-profiles/config.json").read_text()
+    r = app.post("/api/quota/prefs", {"strategy": "weekly"})
+    assert r["strategy"] == "weekly" and r["backup"] and "weekly reset first" in r["message"]
+    # the weekly quota lost soonest first; an account over the line never gets picked (full resets sooner)
+    assert {a["email"]: a["to"]["email"] for a in app.get("/api/quota/switch")["accounts"]} == \
+        {"hot@example.com": "soon@example.com", "full@example.com": "soon@example.com"}
+
+
+    app.post("/api/quota/prefs", {"strategy": "order"})
+    order = [p["id"] for p in app.get("/api/profiles")]
+    room = [ids[".claude-soon"]["id"], ids[".claude-free"]["id"]]
+    first = min(room, key=order.index)
+    assert app.get("/api/quota/switch")["accounts"][0]["to"]["profile"] == first
+
+    # only the lines and strategies offered
+    assert "Pick a warning line" in app.post_error("/api/quota/prefs", {"warn": 50})
+    assert "Unknown strategy" in app.post_error("/api/quota/prefs", {"strategy": "random"})
+    # at 95 %: hot (95 % of 5 hours) and full are still near, soon and free have room
+    app.post("/api/quota/prefs", {"warn": 95, "strategy": "most"})
+    assert app.get("/api/quota/prefs")["warn"] == 95
+    assert {a["email"]: a["to"]["email"] for a in app.get("/api/quota/switch")["accounts"]} == \
+        {"hot@example.com": "free@example.com", "full@example.com": "free@example.com"}
+    assert "Nothing to change" in app.post_error("/api/quota/prefs", {"warn": 95})
+    # at 75 %: soon (60 %) has room, free too; with only hot and full signed in nobody would
+    app.post("/api/quota/prefs", {"warn": 75})
+    assert {a["email"] for a in app.get("/api/quota/switch")["accounts"]} == {"hot@example.com", "full@example.com"}
+
+    app.restore_all()
+    assert home.snapshot() == before and home.path(".cc-profiles/config.json").read_text() == config
+
+
+def test_near_the_limit_with_no_other_account_with_room(home, app_factory, claude_ai):
+    url, _ = claude_ai
+    signed_in(home, "", "hot@example.com", "tok-hot")
+    signed_in(home, "full", "full@example.com", "tok-full")
+    signed_in(home, "out", "")
+    app = app_factory(CC_PROFILES_USAGE_URL=url)
+    sw = app.get("/api/quota/switch")
+    assert [(a["email"], a["to"]) for a in sw["accounts"]] == [("hot@example.com", None), ("full@example.com", None)]

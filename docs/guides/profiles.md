@@ -13,11 +13,25 @@ Above the profiles, **Claude accounts** has a card for each claude.ai account th
 
 ### Plan usage limits
 
-On each card, three bars show how much of the plan is used: the 5-hour window, the week, and the weekly limit of a single model when the plan has one, each with the time it resets. A bar turns violet from 75 % and red from 90 %. In the About panel (ⓘ), under **cc-profiles settings**, **Plan limits** picks whether the bars show how much is **used** or how much is **left**; the colour follows what is used either way, and the choice is kept in the browser.
+On each card, three bars show how much of the plan is used: the 5-hour window, the week, and the weekly limit of a single model when the plan has one, each with the time it resets. A bar turns red at the warning line (90 % by default) and violet 15 points before it. In the About panel (ⓘ), under **cc-profiles settings**, **Plan limits** picks whether the bars show how much is **used** or how much is **left**; the colour follows what is used either way, and the choice is kept in the browser.
 
 cc-profiles asks claude.ai the way Claude Code's `/usage` does, with the profile's sign-in (from the macOS keychain, or `.credentials.json` in the profile folder), and keeps the answer for 5 minutes: under the bars, the time it was checked, and **Refresh** to ask again now. The token is only read: it never reaches the page and is never stored, copied or refreshed. When it has expired, the row says to open Claude Code in the profile, which refreshes it. The first time, macOS may ask to let cc-profiles read the keychain. A sign-in with an API key, Bedrock or Vertex has no plan limits.
 
-While the page is open, cc-profiles checks the limits every 15 minutes, from any tab. When a limit reaches 90 % it says so once, in a message at the bottom of the page; the Mac app sends a macOS notification instead, also with its window closed, and shows the 5-hour window's use next to its [menu bar](../mac-app.md#menu-bar-and-login) icon. Every check also records the day's highest value of each limit, which the [Usage tab](usage.md) draws.
+While the page is open, cc-profiles checks the limits every 15 minutes, from any tab. When a limit reaches the warning line it says so once, in a message at the bottom of the page; the Mac app sends a macOS notification instead, also with its window closed, and shows the 5-hour window's use next to its [menu bar](../mac-app.md#menu-bar-and-login) icon. Every check also records the day's highest value of each limit, which the [Usage tab](usage.md) draws.
+
+#### Near the limit: the profile to go on in
+
+When an account reaches the warning line on any of its limits, its card turns violet and names a profile signed in to **another account that still has room**, with its command and **Copy command**: start Claude Code there and go on working. The message at the bottom of the page and the Mac app's notification name it too. Nothing switches by itself: each profile keeps its own sign-in, and no login is ever copied between profiles.
+
+In the About panel, under **cc-profiles settings**, **Warn at** sets the line (75, 80, 85, 90 or 95 %), and the buttons next to it pick the profile named:
+
+| Strategy | Names the profile of the account that |
+|---|---|
+| **Most left** (default) | has the most room on its fullest limit |
+| **Weekly reset first** | resets its weekly limit soonest, so its weekly quota is used before it is lost |
+| **Profile order** | comes first in the list of profiles |
+
+An account at or over the line itself is never named. The choice is kept in `~/.cc-profiles/config.json` (`quota_warn`, `quota_strategy`), so the page and the Mac app agree; changing it makes a backup.
 
 ## Create a profile
 

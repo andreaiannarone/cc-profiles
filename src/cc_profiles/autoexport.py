@@ -105,8 +105,9 @@ def run_exports():
         write_json(STATE_FILE, state)
         return state
     finally:
-        _now.update(running=False, profile="")
+        # the lock first: once the status says "not running", a new export can always start
         _run_lock.release()
+        _now.update(running=False, profile="")
 
 
 def due():
