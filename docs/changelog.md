@@ -3,6 +3,16 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.8.6] - 2026-12-05
+
+**Changed**
+- **A new mascot**: two round blue sprouts with two small leaves on top take the place of the orange creatures, everywhere: the page header and its animations, the loading panels, the favicon, the Mac and Linux app icon, the menu bar icon, the docs site, the README and the plugin's icon. The Claude plugin directory refused the old icon as Claude's logo. Links, focus, primary buttons and switches turn blue with it (contrast measured in both themes).
+- **Cool grey backgrounds**: pages, cards, borders and secondary text move from warm greys to cool ones, in the app, the Mac app and the docs site.
+- **Violet warnings**: what needs a look (a project in the wrong profile, a plan limit from 75 %, a signed-out account, what a plugin can reach) turns violet instead of orange; **session open** is a grey badge, and the sixth profile colour is cyan instead of amber.
+
+**Added**
+- **System theme**: About → Theme now offers System next to Dark and Light. It follows macOS's (or the browser's) appearance, and switches with it.
+
 ## [0.8.5] - 2026-12-04
 
 **Fixed**
@@ -535,6 +545,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.8.6]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.2...v0.8.3
