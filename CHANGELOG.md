@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **A darker dark theme**: the page, cards, buttons and borders are close to black, with a hint of blue; text fields keep the earlier shade, so they stand apart. In the app, the Mac app's error page, the docs site and the plugin's icon.
+
+### Fixed
+- Docs site: tables fill the page width instead of being only as wide as their text; a table wider than a phone screen still scrolls on its own.
+
 ## [0.8.6] - 2026-12-05
 
 ### Changed

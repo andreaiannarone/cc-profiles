@@ -102,7 +102,7 @@ def icon_png(cell=64, margin=2):
     grid = m.favicon_grid()
     n = len(grid) + 2 * margin
     colors = {"#": m.rgb(m.FRONT), "o": m.rgb(m.EYE)}
-    bg = m.rgb("#0d1117")
+    bg = m.rgb("#06080b")
     rows = []
     for gy in range(n):
         line = grid[gy - margin] if margin <= gy < n - margin else ""

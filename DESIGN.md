@@ -15,12 +15,12 @@ All colors are custom properties on `:root`. Dark mode redefines the same proper
 
 | Property | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#f6f8fa` | `#0d1117` | page background (cool grey, not pure white) |
-| `--panel` | `#ffffff` | `#151b23` | cards, tables, modals |
+| `--bg` | `#f6f8fa` | `#06080b` | page background (cool grey, not pure white) |
+| `--panel` | `#ffffff` | `#11151a` | cards, tables, modals |
 | `--field` | `#f6f8fa` | `#0d1117` | text fields, text areas and dropdowns: a shade apart from the cards they sit on |
-| `--panel-2` | `#eff2f5` | `#212830` | table headers, hover, options in modals |
-| `--btn` / `--btn-hover` | `#eaeef2` / `#f3f5f7` | `#212830` / `#2a313c` | secondary buttons: a shade apart from the cards, so they stand out from them; lighter on hover in both themes |
-| `--line` | `#d1d9e0` | `#3d444d` | borders and separators |
+| `--panel-2` | `#eff2f5` | `#1b2026` | table headers, hover, options in modals |
+| `--btn` / `--btn-hover` | `#eaeef2` / `#f3f5f7` | `#1b2026` / `#242a32` | secondary buttons: a shade apart from the cards, so they stand out from them; lighter on hover in both themes |
+| `--line` | `#d1d9e0` | `#333940` | borders and separators |
 | `--text` | `#1f2328` | `#f0f6fc` | main text; also the background of active chips and segments |
 | `--muted` | `#59636e` | `#9198a1` | secondary text, counts, labels |
 | `--faint` | `#818b98` | `#656c76` | hover borders |

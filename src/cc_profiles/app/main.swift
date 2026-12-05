@@ -292,7 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let button = retry ? "<p><a class=\"b\" href=\"\(retryScheme):retry\">Try again</a></p>" : ""
         let html = """
             <!doctype html><meta charset="utf-8"><title>cc-profiles</title><style>
-            :root { color-scheme: dark; --bg: #0d1117; --ink: #f0f6fc; --dim: #9198a1; --accent: #4493f8; }
+            :root { color-scheme: dark; --bg: #06080b; --ink: #f0f6fc; --dim: #9198a1; --accent: #4493f8; }
             body { margin: 0; height: 100vh; display: grid; place-items: center; background: var(--bg);
               color: var(--ink); font: 14px/1.5 -apple-system, system-ui, sans-serif; }
             main { max-width: 560px; padding: 24px; }
