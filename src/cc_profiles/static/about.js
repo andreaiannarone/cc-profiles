@@ -44,12 +44,14 @@ function renderAbout(dr, a) {
       <p class="hint" style="margin:0 0 4px">How this app looks and behaves. Claude Code's own settings are in the Settings tab.</p>
       <div class="upd"><span class="dl" id="ab-theme-l">Theme</span><div class="seg small" id="ab-theme" role="group" aria-labelledby="ab-theme-l">${themeButtons()}</div></div>
       <div class="upd"><span class="dl" id="ab-quota-l">Plan limits</span><div class="seg small" id="ab-quota" role="group" aria-labelledby="ab-quota-l">${quotaButtons()}</div><span class="hint">how much is used, or how much is left</span></div>
+      <div id="ab-qswitch"></div>
       ${S.term?.choices?.length > 1 ? `<label class="upd"><span class="dl">Open projects in</span><select id="term-pick">${S.term.choices.map(c => `<option${c === S.term.terminal ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : ""}
       <div id="ab-export"></div>
       <label class="check upd"><input type="checkbox" id="upd-auto"${S.upd?.enabled === false ? "" : " checked"}> <span>Check for updates automatically, once a day<br><span class="hint">PyPI sees your IP address; updating still needs your click</span></span></label></div>
     <p class="hint" style="margin:0;text-align:center">© 2026 <a href="https://andreaiannarone.com" target="_blank" rel="noopener">Andrea Iannarone</a></p>`;
   bindTheme($("#ab-theme", dr));
   bindQuotaMode($("#ab-quota", dr));
+  renderQuotaPrefs($("#ab-qswitch", dr));
   $("#upd-check", dr).onclick = () => checkUpdate(dr);
   if (S.upd?.newer) showUpdate(dr, S.upd);
   $("#upd-auto", dr).onchange = async e => {

@@ -14,7 +14,8 @@ import time
 import urllib.error
 import urllib.request
 
-from .core import DATA_DIR, HOME, find_tool, profile, profiles, read_json, write_json
+from .core import (CONFIG_FILE, DATA_DIR, HOME, ApiError, Backup, find_tool, load_config, profile, profiles,
+                   read_json, write_json)
 
 # ---------------------------------------------------------------------------
 # Where Claude Code keeps the sign-in
@@ -251,3 +252,98 @@ def list_accounts():
                  [x["id"] for x in acc["profiles"] if x["sign_in"] == "refresh"]
         acc["quota_profile"] = usable[0] if usable else None
     return {"accounts": out, "not_signed_in": none}
+
+
+# ---------------------------------------------------------------------------
+# Near the limit: which profile to go on in
+# ---------------------------------------------------------------------------
+# When an account reaches the warning line (90 % by default) on any of its limits, the page
+# and the Mac app say so and name a profile signed in to another account that still has room,
+# picked by the strategy. Nothing switches by itself: each profile keeps its own sign-in, and
+# you start Claude Code in the one named. Both live in config.json ("quota_warn",
+# "quota_strategy"), so the page and the Mac app agree.
+STRATEGIES = [("most", "Most left"), ("weekly", "Weekly reset first"), ("order", "Profile order")]
+WARN_DEFAULT = 90
+WARN_CHOICES = (75, 80, 85, 90, 95)
+
+
+def quota_prefs():
+    cfg = load_config()
+    warn = cfg.get("quota_warn")
+    strategy = cfg.get("quota_strategy")
+    return {"warn": warn if warn in WARN_CHOICES else WARN_DEFAULT,
+            "strategy": strategy if strategy in dict(STRATEGIES) else "most",
+            "choices": list(WARN_CHOICES), "strategies": [list(x) for x in STRATEGIES]}
+
+
+def op_quota_prefs(warn=None, strategy=None):
+    """Change the warning line and the strategy (config.json)."""
+    now = quota_prefs()
+    if warn is not None and warn not in WARN_CHOICES:
+        raise ApiError("Pick a warning line among " + ", ".join(f"{x} %" for x in WARN_CHOICES))
+    if strategy is not None and strategy not in dict(STRATEGIES):
+        raise ApiError("Unknown strategy: pick " + ", ".join(k for k, _ in STRATEGIES))
+    warn = now["warn"] if warn is None else warn
+    strategy = now["strategy"] if strategy is None else strategy
+    if (warn, strategy) == (now["warn"], now["strategy"]):
+        raise ApiError("Nothing to change")
+    bk = Backup("quota-prefs", f"Plan limits: warn at {warn} %, {dict(STRATEGIES)[strategy].lower()}")
+    bk.copy(CONFIG_FILE, "config.json")
+    cfg = load_config()
+    cfg["quota_warn"] = warn
+    cfg["quota_strategy"] = strategy
+    write_json(CONFIG_FILE, cfg)
+    return dict(quota_prefs(), message=f"Warning at {warn} %; the profile to go on in: {dict(STRATEGIES)[strategy].lower()}.",
+                backup=bk.close())
+
+
+def _week_reset(limits):
+    week = next((x for x in limits if x["label"] == "Week"), None)
+    return (week or {}).get("resets_at") or None
+
+
+def pick(candidates, strategy):
+    """The account to go on in, among those with room: candidates are dicts with limits and
+    order (the position of its first profile in config.json)."""
+    if not candidates:
+        return None
+    top = lambda c: max(x["percent"] for x in c["limits"])
+    if strategy == "weekly":  # spend first the weekly quota that is lost soonest
+        key = lambda c: (_week_reset(c["limits"]) or "9999", top(c), c["order"])
+    elif strategy == "order":
+        key = lambda c: c["order"]
+    else:
+        key = lambda c: (top(c), c["order"])
+    return min(candidates, key=key)
+
+
+def quota_switch():
+    """Each account at or over the warning line, with the profile to go on in (or none with room)."""
+    prefs = quota_prefs()
+    warn = prefs["warn"]
+    accounts = list_accounts()["accounts"]
+    order = {p["id"]: i for i, p in enumerate(profiles())}
+    rows = []
+    for acc in accounts:
+        pid = acc.get("quota_profile")
+        q = quota(pid) if pid else None
+        if q and q.get("state") == "ok":
+            rows.append({"acc": acc, "limits": q["limits"], "order": order.get(acc["profiles"][0]["id"], 999)})
+    out = []
+    for r in rows:
+        near = [x for x in r["limits"] if x["percent"] >= warn]
+        if not near:
+            continue
+        room = [c for c in rows if c is not r and all(x["percent"] < warn for x in c["limits"])]
+        best = pick(room, prefs["strategy"])
+        to = None
+        if best:
+            target = profile(best["acc"]["quota_profile"])
+            to = {"profile": target["id"], "label": target["label"], "command": target.get("command") or "",
+                  "email": best["acc"]["email"], "name": best["acc"]["name"],
+                  "used": max(x["percent"] for x in best["limits"]), "week_resets": _week_reset(best["limits"])}
+        out.append({"email": r["acc"]["email"], "name": r["acc"]["name"],
+                    "profiles": [x["label"] for x in r["acc"]["profiles"]],
+                    "near": [{"label": x["label"], "percent": x["percent"], "resets_at": x.get("resets_at")} for x in near],
+                    "to": to})
+    return dict(prefs, accounts=out)

@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Near the limit, the profile to go on in**: when a claude.ai account reaches the warning line on a plan limit, its card in the Profiles tab, the message at the bottom of the page and the Mac app's notification and menu name a profile signed in to another account that still has room, with its command and **Copy command**. Nothing switches by itself, and no login is copied between profiles.
+- About → cc-profiles settings: **Warn at** sets the warning line (75 to 95 %, 90 by default), and **Then go on in** picks the profile named: **Most left**, **Weekly reset first** (its weekly quota is used before it is lost) or **Profile order**. Kept in `config.json`, so the page and the Mac app agree.
+
+### Fixed
+- An export started right after another one could report the previous export's results.
+
 ## [0.8.7] - 2026-12-05
 
 ### Changed

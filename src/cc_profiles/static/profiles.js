@@ -34,6 +34,7 @@ function accountsHtml() {
     return `<div class="hcard acard"><div class="ahead"><h2>${esc(c.name || c.email)} ${c.plan ? `<span class="badge b-none">${esc(c.plan)}</span>` : ""}</h2>
       ${who ? `<span class="hint">${who}</span>` : ""}</div>
       ${c.quota_profile ? quotaHtml(c.quota_profile) : ""}
+      ${switchHtml(c.email)}
       <div class="afoot"><span class="aprofs"><span class="hint">Used by</span>${c.profiles.map(x => `<span class="aprof${SIGN_IN[x.sign_in] ? " off" : ""}">${badge(x.id)}${SIGN_IN[x.sign_in] ? ` <span>${esc(SIGN_IN[x.sign_in])}</span>` : ""}</span>`).join("")}</span>
         ${facts.length ? `<span class="m">${esc(facts.join(" · "))}</span>` : ""}
         ${c.quota_profile ? quotaCheckHtml(c.quota_profile) : ""}</div></div>`;
@@ -50,15 +51,48 @@ function loadQuotas(only, fresh) {
       .then(q => {
         S.quota[id] = q;
         redrawQuota(id);
-        warnQuota(c, q);
+        if (q?.state === "ok" && q.limits.some(l => l.percent >= quotaWarn())) loadSwitch().then(() => warnQuota(c, q));
+        else { if (S.qswitch) S.qswitch.accounts = S.qswitch.accounts.filter(a => a.email !== c.email); redrawSwitch(c.email); }
       });
   }
 }
+// Near the limit: the profile to go on in, picked by the server with the strategy chosen in the
+// About panel (most left, weekly reset first, profile order). Nothing switches by itself: each
+// profile keeps its own sign-in, and the card says which one to start Claude Code in.
+S.qswitch = null;
+S.qprefs = null;
+const quotaWarn = () => S.qprefs?.warn || 90;
+async function loadQuotaPrefs() { try { S.qprefs = await api("/api/quota/prefs"); } catch {} }
+async function loadSwitch() {
+  try { S.qswitch = await api("/api/quota/switch"); S.qprefs = S.qswitch; } catch { return; }
+  for (const a of S.accounts?.accounts || []) redrawSwitch(a.email);
+}
+const switchFor = email => S.qswitch?.accounts.find(a => a.email === email);
+const limitName = l => l.label === "5 h" ? "5-hour" : l.label.toLowerCase();
+function switchHtml(email) {
+  const s = switchFor(email);
+  if (!s) return `<div class="qswitch" data-qswitch="${esc(email)}" hidden></div>`;
+  const near = s.near.map(l => `${l.percent}% of the ${limitName(l)} limit`).join(", ");
+  const to = s.to;
+  return `<div class="qswitch" data-qswitch="${esc(email)}"><span class="qnear">${esc(near)} used.</span>
+    ${to ? `Go on in ${badge(to.profile)} <span class="hint">${esc(to.name || to.email)} · ${to.used}% used</span>
+      ${to.command ? `<code>${esc(to.command)}</code> <button class="btn small" data-qcopy="${esc(to.command)}">Copy command</button>` : ""}`
+      : `<span class="hint">No other account has room under ${S.qswitch.warn}%.</span>`}</div>`;
+}
+function redrawSwitch(email) {
+  document.querySelectorAll(".qswitch").forEach(el => { if (el.dataset.qswitch === email) el.outerHTML = switchHtml(email); });
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-qcopy]");
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.qcopy); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy command"; }, 1500); }
+  catch { toast("Could not copy: select the command and copy it", "", true); }
+});
 // Near the end of a limit: a toast once per limit and reset, from any tab. The page checks at start
 // and every 15 minutes (the server asks claude.ai at most every 5); the Mac app sends a notification
 // of its own instead, also with the window closed.
-const QUOTA_WARN = 90;
 async function watchQuotas() {
+  if (!S.qprefs) await loadQuotaPrefs();
   try { S.accounts = await api("/api/accounts"); } catch { return; }
   loadQuotas();
 }
@@ -66,12 +100,14 @@ function warnQuota(c, q) {
   if (IN_APP || q?.state !== "ok") return;
   let told = [];
   try { told = JSON.parse(localStorage.getItem("cc-profiles.quota-warned") || "[]"); } catch {}
-  for (const l of q.limits.filter(l => l.percent >= QUOTA_WARN)) {
+  const to = switchFor(c.email)?.to;
+  for (const l of q.limits.filter(l => l.percent >= quotaWarn())) {
     const key = `${c.email}|${l.label}|${l.resets_at || ""}`;
     if (told.includes(key)) continue;
     told.push(key);
-    toast(`${c.name || c.email}: ${l.percent}% of the ${l.label === "5 h" ? "5-hour" : l.label.toLowerCase()} limit used`,
-      `${resetText(l.resets_at) || "resets later"} · see the Profiles tab`);
+    const go = to ? `go on in ${to.label} (${to.used}% used)` : "see the Profiles tab";
+    toast(`${c.name || c.email}: ${l.percent}% of the ${limitName(l)} limit used`, `${resetText(l.resets_at) || "resets later"} · ${go}`, false,
+      to?.command ? { label: "Copy command", title: `Copy ${to.command}`, run: () => navigator.clipboard.writeText(to.command).catch(() => {}) } : undefined);
   }
   try { localStorage.setItem("cc-profiles.quota-warned", JSON.stringify(told.slice(-50))); } catch {}
 }
@@ -111,6 +147,25 @@ function bindQuotaMode(seg) {
     document.querySelectorAll("[data-quota]").forEach(el => redrawQuota(el.dataset.quota));
   };
 }
+// About → Near the limit: the warning line and the strategy, kept in config.json for the Mac app too
+async function renderQuotaPrefs(box) {
+  if (!S.qprefs) await loadQuotaPrefs();
+  const p = S.qprefs;
+  if (!p || !box) return;
+  box.innerHTML = `<div class="upd"><label class="dl" for="ab-qwarn">Warn at</label>
+    <select id="ab-qwarn">${p.choices.map(v => `<option value="${v}"${v === p.warn ? " selected" : ""}>${v} %</option>`).join("")}</select>
+    <span class="hint">of a plan limit, once per limit and reset</span></div>
+    <div class="upd"><span class="dl" id="ab-qstrat-l">Then go on in</span>
+    <div class="seg small" id="ab-qstrat" role="group" aria-labelledby="ab-qstrat-l">${p.strategies.map(([k, l]) =>
+      `<button data-qstrat="${k}" class="${k === p.strategy ? "on" : ""}" aria-pressed="${k === p.strategy}">${esc(l)}</button>`).join("")}</div></div>`;
+  const save = async body => {
+    try { S.qprefs = await run(() => api("/api/quota/prefs", body)); } catch {}
+    renderQuotaPrefs(box);
+    if (S.accounts) { S.qswitch = null; loadQuotas(); }
+  };
+  /** @type {HTMLSelectElement} */ ($("#ab-qwarn", box)).onchange = e => save({ warn: Number(/** @type {HTMLSelectElement} */ (e.target).value) });
+  $("#ab-qstrat", box).onclick = e => { const b = e.target.closest("[data-qstrat]"); if (b && !b.classList.contains("on")) save({ strategy: b.dataset.qstrat }); };
+}
 function redrawQuota(id) {
   document.querySelectorAll(`[data-quota="${id}"]`).forEach(el => { el.outerHTML = quotaHtml(id); });
   document.querySelectorAll(`[data-qcheck="${id}"]`).forEach(el => { el.outerHTML = quotaCheckHtml(id); });
@@ -129,7 +184,7 @@ function quotaHtml(id) {
   const refresh = `<button class="btn small" data-qrefresh="${id}" title="Ask claude.ai again">Refresh</button>`;
   if (q.state !== "ok") return `<div class="quota hint" data-quota="${id}">${esc(q.message)} ${q.state === "error" || q.state === "expired" ? refresh : ""}</div>`;
   return `<div class="quota" data-quota="${id}">${q.limits.map(l => {
-    const used = Math.min(100, Math.max(0, l.percent)), level = used >= 90 ? " high" : used >= 75 ? " mid" : "";
+    const used = Math.min(100, Math.max(0, l.percent)), level = used >= quotaWarn() ? " high" : used >= quotaWarn() - 15 ? " mid" : "";
     const left = quotaMode() === "left", pc = left ? 100 - used : used;
     return `<div class="qrow${level}"><span class="ql">${esc(l.label)}</span>
       <span class="qbar" role="meter" aria-label="${esc(l.label)} ${left ? "left" : "used"}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></span>

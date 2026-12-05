@@ -119,6 +119,10 @@ header .sub { color: var(--muted); }
 .qbar i { display: block; height: 100%; border-radius: inherit; background: var(--muted); }
 .qrow.mid .qbar i { background: var(--warn); } .qrow.mid .qp { color: var(--warn); }
 .qrow.high .qbar i { background: var(--err); } .qrow.high .qp { color: var(--err); }
+.qswitch { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.qswitch[hidden] { display: none; }
+.qswitch .qnear { color: var(--warn); font-weight: 600; }
+.qswitch code { font-size: 12.5px; }
 @media (max-width: 560px) {
   .quota, .acard .quota { grid-template-columns: max-content 1fr 38px; } .qrow .hint { grid-column: 2 / -1; margin-top: -3px; }
 }
