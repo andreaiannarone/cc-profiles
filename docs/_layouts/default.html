@@ -340,6 +340,8 @@ a search box over search.json, a sidebar from _data/nav.yml, and the page's Mark
     t.remove();
     return ok;
   };
+  // a table scrolls inside a wrapper of its own, so it can stay a table and fill the width
+  document.querySelectorAll(".doc table").forEach(t => { const w = document.createElement("div"); w.className = "tablewrap"; t.before(w); w.appendChild(t); });
   document.querySelectorAll(".doc pre").forEach(pre => {
     // Rouge wraps a block in div.highlight; a bare pre gets a wrapper, so the button is never inside the code
     let box = pre.parentElement;
