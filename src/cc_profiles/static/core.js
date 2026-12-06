@@ -66,7 +66,7 @@ function toast(msg, sub, err, action) {
   if (action?.undo) t.dataset.undo = "1";
   if (err) t.setAttribute("role", "alert");  // the rest is read by #toasts, a polite live region
   t.innerHTML = `${err ? TOAST_ICON.err : TOAST_ICON.ok}<div class="tmsg"${action?.detail ? ` title="${esc(action.detail)}"` : ""}>${esc(msg)}${sub ? `<small>${esc(sub)}</small>` : ""}</div>`
-    + (action ? `<button class="tact"${action.title ? ` title="${esc(action.title)}" aria-label="${esc(action.title)}"` : ""}>${esc(action.label)}</button>` : "")
+    + (action ? `<button class="tact"${action.title ? ` title="${esc(action.title)}${action.undo ? " (U)" : ""}" aria-label="${esc(action.title)}"` : ""}${action.undo ? ` aria-keyshortcuts="U"` : ""}>${esc(action.label)}</button>` : "")
     + `<button class="tclose" aria-label="Close">${TOAST_ICON.close}</button>`;
   if (action) $(".tact", t).onclick = () => { t.remove(); action.run(); };
   $(".tclose", t).onclick = () => t.remove();

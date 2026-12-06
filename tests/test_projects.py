@@ -606,6 +606,41 @@ def test_shared_project_between_profiles(home, app_factory):
     assert home.snapshot() == before
 
 
+def test_an_item_another_profile_links_to_is_not_replaced_by_a_link(home, app_factory):
+    """Work uses Client's skills through a link: sharing Client's skills with Default would leave
+    Work reaching Default's through a chain of links, so it is refused, and Share everything skips it."""
+    basic_home(home)
+    home.profile("client")
+    home.write(".claude-client/skills/site/SKILL.md", "---\nname: site\n---\n")
+    os.symlink("../.claude-client/skills", home.path(".claude-work/skills"))
+    before = home.snapshot()
+    app = app_factory()
+    for path in ("/api/sharing/preview?profile=client&item=skills&shared=1",):
+        assert "Work uses the skills of Client through a link" in app.request(path)[1]["error"]
+    assert "Work uses the skills" in app.post_error("/api/sharing", {"profile": "client", "item": "skills", "shared": True})
+    plan = app.get("/api/sharing/everything/preview?profile=client&to=default&settings=0")
+    skills = next(i for i in plan["items"] if i["item"] == "skills")
+    assert skills["action"] == "skip" and skills["reason"] == "Work uses it through a link"
+    app.post("/api/sharing/everything", {"profile": "client", "to": "default"})
+    assert not home.path(".claude-client/skills").is_symlink()
+    assert (home.path(".claude-work/skills") / "site/SKILL.md").exists()
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_an_empty_folder_a_move_leaves_behind_comes_back_on_restore(home, app_factory):
+    basic_home(home)
+    api = san(home.path("code/work/api"))
+    home.path(f".claude-work/projects/{api}/memory").mkdir()  # empty: nothing in it moves
+    before = home.snapshot()
+    app = app_factory()
+    app.post("/api/projects/move", {"project": api, "from": "work", "to": "default"})
+    assert not home.path(f".claude-work/projects/{api}").exists()
+    app.restore_all()
+    assert home.path(f".claude-work/projects/{api}/memory").is_dir()
+    assert home.snapshot() == before
+
+
 def test_share_everything_leaves_only_the_account_different(home, app_factory):
     """Share everything: every item but settings.json, and every project of both profiles. What only
     Work has joins Default's (skills, conversations); a clash and its own CLAUDE.md go to the backup.

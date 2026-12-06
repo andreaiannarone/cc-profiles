@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- Sharing an item that another profile uses through a link (for example Work's skills pointing to Client's) is refused, and Share everything skips it, instead of leaving that profile reaching a third one through a chain of links.
+- A project folder that a move or merge leaves empty goes into the backup, so Restore brings it back even if it was empty before.
+- The `u` key undoes the last operation while its message is on screen, so Undo no longer needs the mouse or a long trip with Tab.
+- On a phone, "session open" and the other pills of a profile card go to a second line instead of touching the card's edge.
 - Importing a profile, a template or an automatic export can no longer write outside the new profile's folder: a crafted archive with an empty path segment (`profile//Users/…`) could overwrite any file in your home. Every entry is now checked twice.
 - A Console API key (`primaryApiKey`) is no longer copied into new profiles, exports (the automatic ones on iCloud Drive included) or imports, like the login already was.
 - A new profile copied from one whose `.claude.json` or plugin files are links made outside cc-profiles no longer writes through those links into the original profile's files.

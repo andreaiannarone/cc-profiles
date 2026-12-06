@@ -135,6 +135,7 @@ The tabs sit in one row under the profile cards. On a narrow window the ones tha
 | `g` then `s`, `a`, `x`, `l` | Skills, Agents, MCP, Plugins |
 | `g` then `r`, `o` | Profiles, Compare |
 | `g` then `b`, `h`, `t` | Backups, Health, Settings |
+| `u` | Undo the last operation, while its message is on screen |
 | `?` | Show the list of shortcuts |
 | `Esc` | Close the search, a dialog or a panel |
 
