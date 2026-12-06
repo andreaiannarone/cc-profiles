@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-07
+
 ### Fixed
 - Sharing an item that another profile uses through a link (for example Work's skills pointing to Client's) is refused, and Share everything skips it, instead of leaving that profile reaching a third one through a chain of links.
 - A project folder that a move or merge leaves empty goes into the backup, so Restore brings it back even if it was empty before.
@@ -591,7 +593,8 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
-[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.9...HEAD
+[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.9...v0.9.0
 [0.8.9]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.6...v0.8.7
