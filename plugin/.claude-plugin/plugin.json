@@ -1,7 +1,7 @@
 {
   "name": "cc-profiles",
   "displayName": "cc-profiles",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "description": "Opens cc-profiles, a local web UI to manage multiple Claude Code profiles (move projects and memories, compare settings, see plan limits), with /cc-profiles:open. Requires the cc-profiles app, installed separately: see https://cc-profiles.andreaia.com/getting-started.html#install.",
   "author": { "name": "Andrea Iannarone" },
   "homepage": "https://cc-profiles.andreaia.com",
