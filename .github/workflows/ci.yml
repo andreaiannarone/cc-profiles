@@ -106,7 +106,9 @@ jobs:
         run: shellcheck install.sh
       - name: Install into a sandbox home
         run: |
-          python -m pip install pipx
+          # pipx 1.19.3 refuses, when upgrading, an interpreter in a folder another account can
+          # change: the runners' Python is under /opt. A user's Python (Homebrew, python.org) is not.
+          python -m pip install "pipx<1.19.3"
           # runners point pipx to /opt: install into the sandbox home, as for a user
           unset PIPX_HOME PIPX_BIN_DIR
           SB="$(mktemp -d)"
