@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- Automatic export: an unexpected error on one profile no longer stops the export of the others, and an error that stops the whole export is shown in the About panel instead of leaving no trace.
+
 ## [0.8.8] - 2026-12-06
 
 ### Added

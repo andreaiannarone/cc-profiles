@@ -97,6 +97,8 @@ def run_exports():
                 prune(p["id"])
             except (ApiError, OSError) as e:
                 results[p["id"]] = {"error": str(e) if isinstance(e, ApiError) else (e.strerror or str(e))}
+            except Exception as e:  # anything else: this profile fails, the others are still exported
+                results[p["id"]] = {"error": f"{e.__class__.__name__}: {e}"}
             finally:
                 for f in (tmp, part):
                     if f and os.path.exists(f):
@@ -137,7 +139,8 @@ def export_status():
                for pid, r in (state.get("results") or {}).items() if pid in labels]
     return {"every": e, "dir": pretty(export_dir()), "icloud": export_dir().startswith(ICLOUD), "keep": KEEP,
             "running": _now["running"], "profile": _now["profile"], "last": last,
-            "next": (last or time.time()) + EVERY[e] if e and last else None, "results": results}
+            "next": (last or time.time()) + EVERY[e] if e and last else None, "results": results,
+            "error": state.get("error") or ""}
 
 
 def op_auto_export(value):
@@ -170,8 +173,15 @@ def op_run_export():
     def go():
         try:
             run_exports()
-        except Exception:
-            _now["running"] = False
+        except Exception as e:  # never silent: the status shows what went wrong
+            if not isinstance(e, ApiError):
+                try:
+                    write_json(STATE_FILE, {"last": time.time(), "dir": export_dir(), "results": {},
+                                            "error": f"{e.__class__.__name__}: {e}"})
+                except OSError:
+                    pass
+            if not _run_lock.locked():
+                _now["running"] = False
     threading.Thread(target=go, daemon=True).start()
     return {"message": f"Exporting every profile to {pretty(export_dir())}…"}
 
