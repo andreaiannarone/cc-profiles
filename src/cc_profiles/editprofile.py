@@ -8,7 +8,6 @@ import re
 import shutil
 
 from .core import (
-    ACCOUNT_KEYS,
     ApiError,
     Backup,
     CONFIG_FILE,
