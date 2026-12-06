@@ -37,7 +37,7 @@ The code is one module per area. Each module imports only from the ones above it
 | `agents.py` | subagents: the frontmatter fields checked against Claude Code's schema (`AGENT_SCHEMA_VERSION`), create, edit (other keys kept), rename, copy to one profile or to all, delete; plugin agents read-only |
 | `conversations.py` | list, view, move one, delete |
 | `usage.py` | tokens and estimated cost per day, project, model, profile and conversation, and the CSV export, from the usage of every reply (read-only); the list-price table |
-| `quota.py` | the claude.ai accounts the profiles are signed in to (from `oauthAccount`), and the plan's usage limits (5 hours, week) of each, asked of claude.ai with the profile's sign-in from the keychain or `.credentials.json`, never stored or refreshed (read-only); near the warning line, the profile of another account to go on in (`quota_switch()`, strategies in `STRATEGIES`) |
+| `quota.py` | the claude.ai accounts the profiles are signed in to (from `oauthAccount`), and the plan's usage limits (5 hours, week) of each, asked of Anthropic's API (`api.anthropic.com/api/oauth/usage`) with the profile's sign-in from the keychain or `.credentials.json`, never stored or refreshed; near the warning line (**Warn at**, `quota_warn` in `config.json`), the profile of another account to go on in (`quota_switch()`, strategies in `STRATEGIES`, `quota_strategy`), both set with `op_quota_prefs()` (the only write, with a backup) |
 | `mods.py` | Claude Code mods recognised among the installed plugins, and what each one does, read from its source (read-only) |
 | `search.py` | global search and profile comparison (read-only) |
 | `command.py` | the `/cc-profiles` command file |
@@ -97,7 +97,7 @@ Claude Code names project folders with `san(path)`, which loses information (`/`
 
 ### Caches
 
-A large home has tens of thousands of conversation files, so listings keep what they read. Every cache is read-only and lives in the server process; none is written to disk, except the plan limits' daily history (below).
+A large home has tens of thousands of conversation files, so listings keep what they read. Every cache is read-only and lives in the server process; none is written to disk, except the plan limits' daily history (below) and Claude Code's own commands read from its binary (`~/.cc-profiles/claude-commands.json`, `claudebinary.py`).
 
 | Cache | Where | Keyed on |
 |---|---|---|

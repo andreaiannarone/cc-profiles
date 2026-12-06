@@ -9,7 +9,7 @@ import shutil
 import threading
 import time
 
-from .core import (CONFIG_FILE, DATA_DIR, HOME, ApiError, Backup, folder_missing, load_config, pretty,
+from .core import (CONFIG_FILE, DATA_DIR, HOME, ApiError, Backup, fault_point, folder_missing, load_config, pretty,
                    profile, profiles, read_json, write_json)
 from .sharing import link_shared, primary, share_items
 from .launchers import launcher_path, write_launcher
@@ -24,7 +24,8 @@ ICLOUD = os.path.join(HOME, "Library", "Mobile Documents", "com~apple~CloudDocs"
 FOLDER_NAME = "cc-profiles exports"
 NAME = re.compile(r"cc-profile-(.+)-(\d{4}-\d{2}-\d{2})\.zip")
 _run_lock = threading.Lock()
-_now = {"running": False, "profile": ""}
+_now = {"running": False, "profile": "", "run": None}
+_now_lock = threading.Lock()  # "running" changes under it, so two exports never undo each other's
 
 
 def export_dir():
@@ -72,8 +73,10 @@ def run_exports():
     A profile whose folder is gone is skipped, and its older exports are kept."""
     if not _run_lock.acquire(blocking=False):
         raise ApiError("An export is already running: wait for it to finish")
+    me = object()
     try:
-        _now["running"] = True
+        with _now_lock:
+            _now.update(running=True, run=me)
         folder = export_dir()
         results = {}
         try:
@@ -81,6 +84,7 @@ def run_exports():
         except OSError as e:
             results = {p["id"]: {"error": f"cannot create {pretty(folder)}: {e.strerror or e}"} for p in profiles()}
         day = time.strftime("%Y-%m-%d")
+        fault_point("export-run")
         for p in profiles() if not results else []:
             _now["profile"] = p["label"]
             if folder_missing(p):
@@ -106,10 +110,27 @@ def run_exports():
         state = {"last": time.time(), "dir": folder, "results": results}
         write_json(STATE_FILE, state)
         return state
+    except Exception as e:  # recorded before the status says "not running": the page then sees it
+        record_error(e)
+        raise
     finally:
-        # the lock first: once the status says "not running", a new export can always start
+        # the lock first: once the status says "not running", a new export can always start;
+        # and "not running" only if no other export started in between
         _run_lock.release()
-        _now.update(running=False, profile="")
+        with _now_lock:
+            if _now.get("run") is me:
+                _now.update(running=False, profile="", run=None)
+
+
+def record_error(e):
+    """An export that stopped on an unexpected error: the status says so, the last export
+    (its time, which keeps the next one due, and its results) stays as it was."""
+    try:
+        state = read_json(STATE_FILE, {}) or {}
+        state.update(error=f"{e.__class__.__name__}: {e}", error_at=time.time())
+        write_json(STATE_FILE, state)
+    except OSError:
+        pass
 
 
 def due():
@@ -126,7 +147,7 @@ def auto_export_loop():
         try:
             if due():
                 run_exports()
-        except Exception:  # never a reason to stop the server
+        except Exception:  # never a reason to stop the server; run_exports() records its own errors
             pass
         time.sleep(tick)
 
@@ -140,7 +161,7 @@ def export_status():
     return {"every": e, "dir": pretty(export_dir()), "icloud": export_dir().startswith(ICLOUD), "keep": KEEP,
             "running": _now["running"], "profile": _now["profile"], "last": last,
             "next": (last or time.time()) + EVERY[e] if e and last else None, "results": results,
-            "error": state.get("error") or ""}
+            "error": state.get("error") or "", "error_at": state.get("error_at")}
 
 
 def op_auto_export(value):
@@ -173,15 +194,10 @@ def op_run_export():
     def go():
         try:
             run_exports()
-        except Exception as e:  # never silent: the status shows what went wrong
-            if not isinstance(e, ApiError):
-                try:
-                    write_json(STATE_FILE, {"last": time.time(), "dir": export_dir(), "results": {},
-                                            "error": f"{e.__class__.__name__}: {e}"})
-                except OSError:
-                    pass
-            if not _run_lock.locked():
-                _now["running"] = False
+        except Exception:  # run_exports() recorded it: the status shows what went wrong
+            with _now_lock:
+                if not _run_lock.locked():
+                    _now["running"] = False
     threading.Thread(target=go, daemon=True).start()
     return {"message": f"Exporting every profile to {pretty(export_dir())}…"}
 

@@ -6,7 +6,7 @@ import json
 import os
 import re
 
-from .core import ApiError, Backup, pretty, profile, profiles, read_json, session_hint, write_text
+from .core import ApiError, Backup, pretty, profile, profiles, read_json, session_hint, write_text, skip_missing
 from .sharing import primary, share_state
 from .settings import no_targets, plan_message
 from .info import names_in
@@ -311,6 +311,8 @@ def agent_all_plan(pid, name):
     apply, skip = [], []
     for o in profiles():
         if o["id"] == pid:
+            continue
+        if skip_missing(o, skip):
             continue
         t = agent_path(o, name, must_exist=False)
         root = os.path.realpath(os.path.dirname(t))

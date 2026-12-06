@@ -139,6 +139,7 @@ document.addEventListener("keydown", e => { const c = e.target.closest?.(".mcard
 async function reloadTab() {
   await refresh();
   S.health = null;
+  await loadQuotaPrefs();  // after Undo or a restore, Warn at may be another
   if (S.tab === "memories" && S.mem.profile) {
     const { project, file } = S.mem;
     await loadMemProjects();

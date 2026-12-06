@@ -12,6 +12,7 @@ import zipfile
 
 from . import __version__
 from .core import (
+    ACCOUNT_KEYS,
     ApiError,
     Backup,
     CONFIG_FILE,
@@ -112,7 +113,7 @@ def export_profile(pid, projects, template=False):
 
             walk(d, "")
             cfg = read_json(prof["config_abs"], {}) or {}
-            for k in ("oauthAccount", "userID"):  # account data belongs to the login
+            for k in ACCOUNT_KEYS:  # account data belongs to the login
                 cfg.pop(k, None)
             if not projects:
                 cfg.pop("projects", None)  # per-project settings go with the projects
@@ -178,6 +179,8 @@ def unpack_export(z, new, skipped, config=None):
             dst = os.path.join(new, "projects", san(HOME), "memory", rest)
         else:
             continue
+        if not os.path.realpath(dst).startswith(os.path.realpath(new) + os.sep):  # second guard: never outside
+            raise ApiError(f"Unsafe path in the archive: {info.filename}. Nothing was imported.")
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         data = z.read(info)
         if top == "profile" and holds_profile_paths(rest):
@@ -187,7 +190,7 @@ def unpack_export(z, new, skipped, config=None):
     if config is False:
         return
     cfg = json.loads(z.read("claude.json")) if "claude.json" in z.namelist() else {}
-    for k in ("oauthAccount", "userID"):
+    for k in ACCOUNT_KEYS:
         cfg.pop(k, None)
     write_json(config or os.path.join(new, ".claude.json"), cfg)
 
@@ -195,7 +198,9 @@ def unpack_export(z, new, skipped, config=None):
 def check_zip_entry(info):
     name = info.filename
     parts = name.split("/")
-    if not name or name.startswith("/") or "\\" in name or ".." in parts or ":" in parts[0]:
+    # an empty or "." segment too: "profile//Users/x" would make os.path.join() drop the folder
+    if (not name or name.startswith("/") or "\\" in name or ".." in parts or ":" in parts[0]
+            or any(p in ("", ".") for p in parts[:-1])):
         raise ApiError(f"Unsafe path in the archive: {name}. Nothing was imported.")
     kind = (info.external_attr >> 16) & 0o170000
     if kind and kind not in (stat.S_IFREG, stat.S_IFDIR):
@@ -249,7 +254,9 @@ def op_import_profile(zip_path, label, pid, template=None, share=None):
             write_launcher(command, f"~/.claude-{pid}", label, bk)
             gh = new_profile_folder(new, pid, bk)
         except Exception:
-            shutil.rmtree(new, ignore_errors=True)  # nothing else was changed yet
+            # the unpacked folder goes; what was written outside it (shared links, the command,
+            # the launcher, the GitHub folder) is journaled, and the failed backup restores it
+            shutil.rmtree(new, ignore_errors=True)
             raise
     add_profile_to_config(label, pid, command)
     notes = shared_instead(share, skipped, primary()["label"], "the template" if template else "the export")

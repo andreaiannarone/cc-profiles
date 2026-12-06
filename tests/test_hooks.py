@@ -4,6 +4,7 @@ Like every end-to-end test here, they run against a real server on a fake home a
 end by restoring every backup and comparing the fake home with how it started.
 """
 import json
+import shutil
 
 from helpers import basic_home
 
@@ -87,6 +88,28 @@ def test_hooks_are_listed_edited_moved_and_undoable(home, app_factory):
     plan = app.get("/api/hooks/copy-all/preview?profile=default&" + "&".join(f"{k}={v}" for k, v in at(hook).items()))
     assert plan["apply"] == [] and plan["skip"][0]["reason"] == "already has this hook"
 
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_a_hook_copied_to_every_profile_skips_one_whose_folder_is_gone(home, app_factory):
+    hooks_home(home)
+    home.profile("client")
+    home.profile("gone")
+    app_factory().stop()  # config.json now lists every profile
+    shutil.rmtree(home.path(".claude-gone"))
+    before = home.snapshot()
+    app = app_factory()
+    hook = next(h for h in app.get("/api/hooks?profile=default")["hooks"] if h["event"] == "SessionStart")
+    q = "&".join(f"{k}={v}" for k, v in at(hook).items())
+    plan = app.get(f"/api/hooks/copy-all/preview?profile=default&{q}")
+    assert sorted(t["id"] for t in plan["apply"]) == ["client", "work"]
+    assert {"id": "gone", "label": "Gone", "reason": "its folder is missing"} in plan["skip"]
+    app.post("/api/hooks/copy-all", {"profile": "default", "at": at(hook)})
+    for d in (".claude-work", ".claude-client"):
+        assert json.loads(home.path(f"{d}/settings.json").read_text())["hooks"] == {
+            "SessionStart": [{"matcher": "startup", "hooks": [{"type": "command", "command": "echo hi"}]}]}
+    assert not home.path(".claude-gone").exists(), "a profile whose folder is gone is never recreated"
     app.restore_all()
     assert home.snapshot() == before
 

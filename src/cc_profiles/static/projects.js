@@ -24,7 +24,7 @@ function renderProjects() {
       <input class="search" placeholder="Search a path…" value="${esc(S.q)}" id="q" aria-label="Search projects">
     </div>
     <div class="table">${rows.length ? `<table class="ptable">
-      <thead><tr><th>Project</th><th>Belongs to</th>${S.profiles.map(p => `<th>${esc(p.label)}</th>`).join("")}<th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Project</th><th>Belongs to</th>${S.profiles.map(p => `<th>${esc(p.label)}</th>`).join("")}<th>Status</th><th><span class="vh">Actions</span></th></tr></thead>
       <tbody>${rows.map(r => {
         const pi = r.issues.find(i => i.kind === "profile");
         const main = pi ? { a: "fixmove", l: `Move to ${label(pi.to)}` }
@@ -589,7 +589,7 @@ function diskSection() {
   const n = picked.reduce((a, c) => a + c.old_count, 0), bytes = picked.reduce((a, c) => a + c.old_size, 0);
   return `<section class="sec" id="disk-sec" style="margin-top:20px">${head}<div class="b">
     <div class="row" style="margin-bottom:10px">${seg}<span class="hint"><code>${esc(d.dir)}</code>: ${size(d.total)} in all</span></div>
-    <div class="table" tabindex="0" role="region" aria-label="Disk space by kind"><table><thead><tr><th></th><th>What</th><th class="r">Size</th><th class="r">Untouched for ${esc(d.days)}+ days</th></tr></thead><tbody>
+    <div class="table" tabindex="0" role="region" aria-label="Disk space by kind"><table><thead><tr><th><span class="vh">Color</span></th><th>What</th><th class="r">Size</th><th class="r">Untouched for ${esc(d.days)}+ days</th></tr></thead><tbody>
       ${d.categories.map(c => `<tr class="${c.old_count ? "" : "dim"}"><td><input type="checkbox" data-diskcat="${c.id}" aria-label="${esc(c.label)}" ${k.picked.includes(c.id) && c.old_count ? "checked" : ""} ${c.old_count && !c.shared ? "" : "disabled"}></td>
         <td><b>${esc(c.label)}</b> <code class="hint">${esc(c.where)}</code><div class="hint">${c.shared ? "A link to another profile's folder: clean it up there." : esc(c.desc)}</div></td>
         <td class="r">${c.count ? `${size(c.size)} <span class="hint">· ${c.count}</span>` : `<span class="hint">—</span>`}</td>

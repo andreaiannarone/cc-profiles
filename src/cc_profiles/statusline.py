@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 
-from .core import ApiError, Backup, find_tool, pretty, profile, profiles, tool_env, write_text
+from .core import ApiError, Backup, find_tool, pretty, profile, profiles, tool_env, write_text, skip_missing
 from .settings import effective, field_path, file_error, no_targets, plan_message, setting_targets, write_field
 
 
@@ -375,6 +375,8 @@ def statusline_all_plan(pid):
     apply, skip, written = [], [], {}
     for o in profiles():
         if o["id"] == pid:
+            continue
+        if skip_missing(o, skip):
             continue
         mine = get_statusline(o["id"])
         where = effective(o, "statusLine")[1] or "settings"

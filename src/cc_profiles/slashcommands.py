@@ -5,7 +5,7 @@
 import os
 import re
 
-from .core import ApiError, Backup, pretty, profile, profiles, read_json, session_hint, write_text
+from .core import ApiError, Backup, pretty, profile, profiles, read_json, session_hint, write_text, skip_missing
 from .command import COMMAND_MARK
 from .sharing import primary, share_state
 from .settings import no_targets, plan_message
@@ -403,6 +403,8 @@ def command_copy_plan(pid, name, only=None):
     apply, skip = [], []
     for o in profiles():
         if o["id"] == pid or (only and o["id"] != only):
+            continue
+        if skip_missing(o, skip):
             continue
         t = command_path(o, name, must_exist=False)
         root = os.path.realpath(commands_dir(o))

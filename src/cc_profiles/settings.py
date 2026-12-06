@@ -7,6 +7,7 @@ import json
 import os
 
 from .core import (
+    skip_missing,
     ApiError,
     Backup,
     load_settings,
@@ -450,6 +451,8 @@ def setting_all_plan(pid, key):
     for o in profiles():
         if o["id"] == pid:
             continue
+        if skip_missing(o, skip):
+            continue
         cur, _ = effective(o, key)
         targets = setting_targets(o, key, value)
         paths = [field_path(o, w) for w in targets]
@@ -505,6 +508,8 @@ def permission_all_plan(kind, rule):
     apply, skip = [], []
     written = {}
     for o in profiles():
+        if skip_missing(o, skip):
+            continue
         path = settings_files(o)["settings"]
         data, err = load_settings(path)
         perms = data.get("permissions") if isinstance(data.get("permissions"), dict) else {}

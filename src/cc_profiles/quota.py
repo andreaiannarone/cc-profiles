@@ -342,7 +342,9 @@ def quota_switch():
             to = {"profile": target["id"], "label": target["label"], "command": target.get("command") or "",
                   "email": best["acc"]["email"], "name": best["acc"]["name"],
                   "used": max(x["percent"] for x in best["limits"]), "week_resets": _week_reset(best["limits"])}
-        out.append({"email": r["acc"]["email"], "name": r["acc"]["name"],
+        # key: the account's own profile, as in /api/accounts (quota_profile). One email can be two
+        # accounts (personal and a Team organization): the page and the app match on it, not on the email
+        out.append({"key": r["acc"]["quota_profile"], "email": r["acc"]["email"], "name": r["acc"]["name"],
                     "profiles": [x["label"] for x in r["acc"]["profiles"]],
                     "near": [{"label": x["label"], "percent": x["percent"], "resets_at": x.get("resets_at")} for x in near],
                     "to": to})

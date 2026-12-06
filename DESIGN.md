@@ -11,7 +11,7 @@ The visual system of the cc-profiles UI (`src/cc_profiles/static/`: `index.html`
 
 ## Color
 
-All colors are custom properties on `:root`. Dark mode redefines the same properties under `@media (prefers-color-scheme: dark)`, respecting `data-theme="light"` (`data-theme="system"`, the System choice in About, is neither, so it follows the system's appearance live), and again under `:root[data-theme="dark"]` for a forced dark theme: keep the two dark blocks identical. The theme is **dark by default**; the picker in the About panel (**Dark / Light**, no system option) sets `data-theme` and remembers the choice in `localStorage`; a tiny script in `<head>` applies it before the first paint. Do not hard-code colors outside these properties, except the white text of error toasts and the two panes that imitate a dark terminal in both themes: the status line preview (`.slpreview`: its background and the 8 ANSI colors) and the output of installs and updates (`pre.log`). Placeholders use `--muted` (`::placeholder`), never the browser's grey, which is under 4.5:1 on `--field`.
+All colors are custom properties on `:root`. Dark mode redefines the same properties under `@media (prefers-color-scheme: dark)`, respecting `data-theme="light"` (`data-theme="system"`, the System choice in About, is neither, so it follows the system's appearance live), and again under `:root[data-theme="dark"]` for a forced dark theme: keep the two dark blocks identical. The theme is **dark by default**; the picker in the About panel (**Dark / Light / System**) sets `data-theme` and remembers the choice in `localStorage`; a tiny script in `<head>` applies it before the first paint. Do not hard-code colors outside these properties, except the white text of error toasts, the white knob of switches, and the two panes that imitate a dark terminal in both themes: the status line preview (`.slpreview`: its background and the 8 ANSI colors) and the output of installs and updates (`pre.log`). Placeholders use `--muted` (`::placeholder`), never the browser's grey, which is under 4.5:1 on `--field`.
 
 | Property | Light | Dark | Use |
 |---|---|---|---|
@@ -25,11 +25,10 @@ All colors are custom properties on `:root`. Dark mode redefines the same proper
 | `--muted` | `#59636e` | `#9198a1` | secondary text, counts, labels |
 | `--faint` | `#818b98` | `#656c76` | hover borders |
 | `--accent` / `--accent-soft` | `#0969da` / `#ddf4ff` | `#4493f8` / `#121d2f` | active tab, focus, links, switches that are on, selection (primary buttons use `--logo`) |
-| `--on-accent` | `#ffffff` | `#1d1c1a` | text on `--accent`; in dark mode the blue is light, so the text turns dark |
 | `--p0` … `--p5` (+ `-soft`) | green, blue, pink, teal, indigo, cyan | lighter versions | profile badges, assigned by the profile's position in the config |
 | `--shared` / `--shared-soft` | `#6d28d9` / `#ede5fb` | `#c4a5ff` / `#2a2140` | the "All profiles" badge |
 | `--ok` | `#15803d` | `#4ade80` | passed checks, "✓ all good" |
-| `--warn` / `--warn-soft` | `#7a45d6` / `#f3edfd` | `#ab7df8` / `#271f3d` | fixable problems, plan limits from 75 % ("session open" is grey: it is news, not a problem) |
+| `--warn` / `--warn-soft` | `#7a45d6` / `#f3edfd` | `#ab7df8` / `#271f3d` | fixable problems, plan limits from 15 points under **Warn at** (75 % with the default 90 %; "session open" is grey: it is news, not a problem) |
 | `--err` / `--err-soft` | `#b91c1c` / `#fbe3e3` | `#f87171` / `#3d1a1a` | errors, missing folders, destructive actions, tab counters |
 | `--logo` / `--logo-back` / `--logo-eye` | `#0969da` / `#9ecbff` / `#ffffff` | `#0969da` / `#1f4f8f` / `#ffffff` | the two pixel mascots next to the page title and in loading panels, the primary buttons and switches (same colors as `docs/assets/logo.svg`, set in `mascot.py`) |
 
@@ -65,7 +64,7 @@ Rules:
 | Badges | `.badge` + `.b-p0`…`.b-p5`, `.b-shared`, `.b-none`, `.b-default`, `.b-warn`, `.b-err` | always short text, never an icon alone; `.b-default` (outlined) marks a setting left at its default. Never fade a badge with `opacity`: it breaks contrast |
 | Table | `.table > table` | header on `--panel-2`; paths in `td.path` (monospace, wrap anywhere); actions aligned right |
 | Side list | `.side` + `.plist` | scrolls on its own (max 62vh); the selected item is like the selected segment: `--text` background, `--bg` text |
-| Memory card | `.mcard` / `.mcard.on` | focusable; blue border while open in the editor |
+| Memory card | `.mcard` / `.mcard.on` | focusable; a text-colored border while open in the editor (the focus ring is blue) |
 | Editor | `.editor` | monospace textarea; actions at the bottom right: Delete · Move… · **Save** |
 | Switch | `.switch` | hidden checkbox plus a `span`; on = `--logo`, the mascot's blue like the primary buttons. Changes always go through a confirmation and flip back if cancelled |
 | Health check | `.check.ok` `.warn` `.error` | ✓ ! ✕ icon in a 16px column |

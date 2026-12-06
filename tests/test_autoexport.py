@@ -85,3 +85,28 @@ def test_the_export_starts_by_itself_when_due(home, app_factory, tmp_path):
     assert sorted(p.name.split("-")[2] for p in out.glob("*.zip")) == ["default", "work"]
     s = wait_export(app)
     assert s["every"] == "week" and s["next"] - s["last"] == 7 * 86400
+
+
+def test_an_export_that_stops_keeps_the_last_one(home, app_factory, tmp_path):
+    """An unexpected error is shown, and the last export (its results, and its time, which keeps
+    the next automatic one due) stays as it was."""
+    basic_home(home)
+    out = tmp_path / "exports"
+    app = app_factory(CC_PROFILES_EXPORT_DIR=str(out))
+    app.post("/api/autoexport/run", {})
+    first = wait_export(app)
+    assert not first["error"] and len(first["results"]) == 2
+    app.stop()
+    app = app_factory(CC_PROFILES_EXPORT_DIR=str(out), CC_PROFILES_FAULT="export-run")
+    app.post("/api/autoexport/run", {})
+    for _ in range(50):  # the status can turn idle a moment before the error is read back
+        s = wait_export(app)
+        if s["error"]:
+            break
+        time.sleep(0.1)
+    assert "fault injected" in s["error"] and s["error_at"] >= first["last"], json.dumps([first, s])
+    assert s["last"] == first["last"] and s["results"] == first["results"]
+    app.stop()
+    app = app_factory(CC_PROFILES_EXPORT_DIR=str(out))  # the next export that works clears the error
+    app.post("/api/autoexport/run", {})
+    assert not wait_export(app)["error"]

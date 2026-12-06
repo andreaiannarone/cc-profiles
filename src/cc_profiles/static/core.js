@@ -41,8 +41,9 @@ async function waitForRestart(hint) {
   if (restartShown) return;
   restartShown = true;
   const bg = document.createElement("div"); bg.className = "modal-bg";
-  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Restarting"><h2>${LOADER} Restarting cc-profiles…</h2><div class="hint">${esc(hint)}</div></div>`;
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Restarting" tabindex="-1"><h2>${LOADER} Restarting cc-profiles…</h2><div class="hint" aria-live="polite">${esc(hint)}</div></div>`;
   document.body.append(bg);
+  $(".modal", bg).focus();  // nothing to click: the dialog itself, so a screen reader enters it
   await new Promise(res => setTimeout(res, 1500));
   for (let i = 0; i < 60; i++) {  // up to a minute
     try { if ((await fetch("/", { cache: "no-store" })).ok) return location.reload(); } catch {}
@@ -63,7 +64,7 @@ function toast(msg, sub, err, action) {
   const t = document.createElement("div");
   t.className = "toast" + (err ? " err" : "") + (action ? " act" : "");
   if (action?.undo) t.dataset.undo = "1";
-  t.setAttribute("role", err ? "alert" : "status");
+  if (err) t.setAttribute("role", "alert");  // the rest is read by #toasts, a polite live region
   t.innerHTML = `${err ? TOAST_ICON.err : TOAST_ICON.ok}<div class="tmsg"${action?.detail ? ` title="${esc(action.detail)}"` : ""}>${esc(msg)}${sub ? `<small>${esc(sub)}</small>` : ""}</div>`
     + (action ? `<button class="tact"${action.title ? ` title="${esc(action.title)}" aria-label="${esc(action.title)}"` : ""}>${esc(action.label)}</button>` : "")
     + `<button class="tclose" aria-label="Close">${TOAST_ICON.close}</button>`;
@@ -109,6 +110,12 @@ async function undoBackup(backup, title) {
 // ---------- modal ----------
 // Keyboard focus in dialogs: Tab and Shift+Tab go round inside the box, and on close the focus
 // goes back to the button that opened it (found again by its data-* if the list was drawn again)
+// Only the dialog opened last answers Esc and Tab: one opened from another (What's new from About,
+// a confirmation over a dialog) closes alone, and Tab stays inside it.
+function onTop(bg) {
+  const open = document.querySelectorAll(".modal-bg, .drawer-bg");
+  return open[open.length - 1] === bg;
+}
 function trapTab(e, box) {
   if (e.key !== "Tab") return;
   const all = [...box.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
@@ -136,7 +143,7 @@ function modal({ title, sub, body = "", actions = [], cancel = "Cancel" }) {
         <button class="btn" data-close>${esc(cancel)}</button></div></div>`;
     const back = document.activeElement;
     const close = v => { bg.remove(); document.removeEventListener("keydown", onKey); resolve(v); setTimeout(() => { if (!$(".modal-bg")) refocus(back); }); };  // unless another dialog opened
-    const onKey = e => { if (e.key === "Escape") close(null); else trapTab(e, $(".modal", bg)); };
+    const onKey = e => { if (!onTop(bg)) return; if (e.key === "Escape") close(null); else trapTab(e, $(".modal", bg)); };
     document.addEventListener("keydown", onKey);
     bg.addEventListener("click", e => {
       if (e.target === bg || /** @type {Element} */ (e.target).hasAttribute("data-close")) return close(null);
@@ -146,7 +153,7 @@ function modal({ title, sub, body = "", actions = [], cancel = "Cancel" }) {
       if (pick) { const inp = $("input.text", bg); if (inp) { inp.value = pick.dataset.pick; inp.focus(); } }
     });
     document.body.append(bg);
-    ($("input, select", bg) || $("[data-i]", bg))?.focus();
+    ($("input, select", bg) || $("[data-i]", bg) || $("[data-close]", bg))?.focus();  // a dialog with only text: its Close
   });
 }
 // Cancel in an editor: enabled once something changes, it puts back what was last saved

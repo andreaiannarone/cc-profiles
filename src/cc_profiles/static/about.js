@@ -10,7 +10,7 @@ async function openAbout() {
   dr.innerHTML = `<div class="dh"><h2>Claude Code on this computer</h2><button class="btn small" id="ab-update" disabled>Update</button><button class="btn small" id="ab-reload">Refresh</button><button class="btn small" id="ab-close">Close</button></div>
     <div class="db" id="ab-body">${loading}</div>`;
   const close = () => { bg.remove(); dr.remove(); document.removeEventListener("keydown", onKey); $("#about-btn").focus(); };
-  const onKey = e => { if (e.key === "Escape") close(); else trapTab(e, dr); };
+  const onKey = e => { if (!onTop(bg)) return; if (e.key === "Escape") close(); else trapTab(e, dr); };
   bg.onclick = close; document.addEventListener("keydown", onKey);
   document.body.append(bg, dr);
   $("#ab-close", dr).onclick = close; $("#ab-close", dr).focus();
@@ -84,13 +84,13 @@ async function loadAutoExport(dr) {
     : x.last ? `Last export ${esc(when(x.last))}: ${plural(done.length, "profile", "profiles")}, ${esc(size(done.reduce((n, r) => n + (r.size || 0), 0)))} in ${where}.`
       + (x.next ? ` Next ${esc(when(x.next))}.` : "")
       + failed.map(r => `<br><span class="err-text">${esc(r.label)}: ${esc(r.error)}</span>`).join("")
-      + (x.error ? `<br><span class="err-text">The export stopped: ${esc(x.error)}</span>` : "")
     : `Every profile, conversations included and never the login, goes into ${where}; the last ${x.keep} of each are kept.`;
+  const stopped = !x.running && x.error ? `<br><span class="err-text">The export${x.error_at ? " of " + esc(when(x.error_at)) : ""} stopped: ${esc(x.error)}</span>` : "";
   box.innerHTML = `<div class="upd"><span class="dl" id="ab-exp-l">Automatic export</span>
       <div class="seg small" id="ab-exp" role="group" aria-labelledby="ab-exp-l">${EXPORT_EVERY.map(([k, l]) =>
         `<button data-exp-set="${k}" class="${on === k ? "on" : ""}" aria-pressed="${on === k}">${l}</button>`).join("")}</div>
       <button class="btn small" id="exp-now"${x.running ? " disabled" : ""}>Export now</button></div>
-    <p class="hint" id="exp-status" style="margin:0 0 6px">${status}</p>`;
+    <p class="hint" id="exp-status" style="margin:0 0 6px">${status}${stopped}</p>`;
   $("#ab-exp", box).onclick = async e => {
     const b = e.target.closest("[data-exp-set]");
     if (!b || b.classList.contains("on")) return;
@@ -283,7 +283,7 @@ async function download(path, fallback) {
 }
 async function importProfile(dropped) {
   const resP = modal({ title: "Import profile",
-    sub: "Creates a new profile from a .zip exported by cc-profiles. It is not logged in: run its command and log in with /login.",
+    sub: "Creates a new profile from a .zip exported by cc-profiles. It is not logged in: run its command and log in with /login. Import only files you trust: a profile's hooks, MCP servers and status line run commands on this computer.",
     body: `<div class="form"><label class="f">Exported file<input type="file" id="im-file" accept=".zip,application/zip"></label>
       <label class="f">Name<input class="text" id="im-label" placeholder="e.g. Work"></label>
       <label class="f">Id (folder and command)<input class="text" id="im-id" placeholder="e.g. work"></label>
@@ -395,13 +395,15 @@ async function installClaude() {
 }
 async function showInstallLog() {
   const bg = document.createElement("div"); bg.className = "modal-bg";
-  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="width:min(720px,100%)"><h2 id="il-title"><span class="spinner"></span> Installing…</h2>
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="il-title" style="width:min(720px,100%)"><h2 id="il-title"><span class="spinner"></span> Installing…</h2>
     <div class="body"><pre class="log" id="il-log" aria-live="polite"></pre><div id="il-result"></div></div>
     <div class="foot"><button class="btn" id="il-close">Close</button></div></div>`;
   document.body.append(bg);
   let stop = false;
-  const close = () => { stop = true; bg.remove(); loadClaudeStatus(); };
-  $("#il-close", bg).onclick = close;
+  const close = () => { stop = true; bg.remove(); document.removeEventListener("keydown", onKey); loadClaudeStatus(); };
+  const onKey = e => { if (!onTop(bg)) return; if (e.key === "Escape") close(); else trapTab(e, $(".modal", bg)); };
+  document.addEventListener("keydown", onKey);
+  $("#il-close", bg).onclick = close; $("#il-close", bg).focus();
   while (!stop) {
     const c = await api("/api/claude/status").catch(() => null);
     if (!c) break;

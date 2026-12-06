@@ -5,7 +5,7 @@
 import json
 import os
 
-from .core import ApiError, Backup, pretty, profile, profiles, read_json, session_hint, write_json
+from .core import ApiError, Backup, pretty, profile, profiles, read_json, session_hint, write_json, skip_missing
 from .settings import no_targets, plan_message
 
 # ---------------------------------------------------------------------------
@@ -133,6 +133,8 @@ def keybindings_plan(pid, only=None):
     apply, skip = [], []
     for o in profiles():
         if o["id"] == pid or (only and o["id"] != only):
+            continue
+        if skip_missing(o, skip):
             continue
         real = os.path.realpath(keys_path(o))
         theirs, _ = read_keys(o)

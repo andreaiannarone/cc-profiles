@@ -8,9 +8,11 @@ import re
 import shutil
 
 from .core import (
+    ACCOUNT_KEYS,
     ApiError,
     Backup,
     CONFIG_FILE,
+    check_label,
     HOME,
     LAUNCHER_DIR,
     fault_point,
@@ -41,6 +43,7 @@ def check_new_profile(label, pid):
     """Validate the name and id of a profile about to be created (or imported).
     Returns (label, id, folder, command)."""
     label, pid = (label or "").strip(), (pid or "").strip().lower()
+    check_label(label)
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", pid):
         raise ApiError("Invalid id: lowercase letters, digits and dashes only")
     profs = profiles()
@@ -63,6 +66,13 @@ def add_profile_to_config(label, pid, command):
     write_json(CONFIG_FILE, cfg)
 
 
+def unlink_copied(path):
+    """A link the copy brought along (made outside cc-profiles) is removed before the file is
+    written: write_text() follows links, and would write into the base profile's own file."""
+    if os.path.islink(path):
+        os.remove(path)  # inside the new folder, journaled as created
+
+
 def op_create_profile(label, pid, base, include_projects, share):
     label, pid, new, command = check_new_profile(label, pid)
     share = share_items(share)
@@ -83,12 +93,15 @@ def op_create_profile(label, pid, base, include_projects, share):
                 shutil.copytree(hm, os.path.join(new, "projects", san(HOME), "memory"))
         cfg = read_json(src["config_abs"])
         if cfg is not None:
-            for k in ("oauthAccount", "userID"):  # account data belongs to the login
+            for k in ACCOUNT_KEYS:  # account data belongs to the login
                 cfg.pop(k, None)
+            unlink_copied(os.path.join(new, ".claude.json"))
             write_json(os.path.join(new, ".claude.json"), cfg)
         if "plugins" not in share and not os.path.islink(os.path.join(new, "plugins")):
             for f in glob.glob(os.path.join(new, "plugins", "*.json")):  # absolute paths point to the copy
-                write_text(f, open(f).read().replace(src["dir_abs"] + "/plugins/", new + "/plugins/"))
+                text = open(f).read()
+                unlink_copied(f)
+                write_text(f, text.replace(src["dir_abs"] + "/plugins/", new + "/plugins/"))
     else:
         bk.created(new)
         os.makedirs(new)

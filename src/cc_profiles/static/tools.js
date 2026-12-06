@@ -101,7 +101,7 @@ function renderCompare() {
   const mark = same => same ? `<span class="okmark">same</span>` : `<span class="badge b-warn">differs</span>`;
   const only = side => `<span class="badge b-warn">only in ${side === "a" ? A : B}</span>`;
   const btn = (attrs, label) => `<button class="btn small" ${attrs}>${label}</button>`;
-  const table = (cols, rows, empty) => rows.length ? `<div class="table cmp"><table>${cols.some(Boolean) ? `<thead><tr>${cols.map(x => `<th>${x}</th>`).join("")}<th></th></tr></thead>` : ""}<tbody>${rows.join("")}</tbody></table></div>`
+  const table = (cols, rows, empty) => rows.length ? `<div class="table cmp"><table>${cols.some(Boolean) ? `<thead><tr>${cols.map(x => `<th>${x}</th>`).join("")}<th><span class="vh">Actions</span></th></tr></thead>` : ""}<tbody>${rows.join("")}</tbody></table></div>`
     : `<div class="hint">${empty}</div>`;
   const listRows = (sec, kind, side, name, extra = "", label = "Copy") => `<tr class="diff"><td class="v">${esc(name)}</td><td>${only(side)}${extra}</td>
       <td class="acts">${btn(`data-cmp="${sec}" data-kind="${kind}" data-side="${side}" data-name="${esc(name)}"`, `${label} to ${side === "a" ? B : A}`)}</td></tr>`;
@@ -230,7 +230,8 @@ function quotaHistoryHtml(days) {
   if (!accounts.length) return "";
   const dates = [...Array(days)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (days - 1 - i));
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
-  const W = 1000, H = 120, bw = W / days, gap = days > 40 ? 1.5 : 4, y90 = (H - H * 0.9).toFixed(1);
+  const warn = quotaWarn();  // Warn at, in the About panel: the same colors as the Profiles cards
+  const W = 1000, H = 120, bw = W / days, gap = days > 40 ? 1.5 : 4, yWarn = (H - H * warn / 100).toFixed(1);
   const chart = a => {
     const by = Object.fromEntries(a.days.map(d => [d.date, d.limits]));
     const seen = dates.filter(d => by[d]?.Week !== undefined);
@@ -241,15 +242,15 @@ function quotaHistoryHtml(days) {
       const tip = `${dayLabel(d, true)}: ` + (v === undefined ? "not checked" : `${v}% of the weekly limit used` + (by[d]["5 h"] !== undefined ? `, ${by[d]["5 h"]}% of a 5-hour window at most` : ""));
       const h = v === undefined ? 0 : Math.max((v / 100) * H, 1);
       return `<g class="day"><title>${esc(tip)}</title><rect class="hit" x="${(i * bw).toFixed(2)}" y="0" width="${bw.toFixed(2)}" height="${H}"/>${v === undefined ? ""
-        : `<rect class="bar${v >= 90 ? " q-high" : v >= 75 ? " q-mid" : " q-ok"}" x="${(i * bw + gap / 2).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${Math.max(bw - gap, 0.6).toFixed(2)}" height="${h.toFixed(2)}"/>`}</g>`;
+        : `<rect class="bar${v >= warn ? " q-high" : v >= warn - 15 ? " q-mid" : " q-ok"}" x="${(i * bw + gap / 2).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${Math.max(bw - gap, 0.6).toFixed(2)}" height="${h.toFixed(2)}"/>`}</g>`;
     }).join("");
     const label = `${a.name}: share of the weekly limit used each day from ${dayLabel(dates[0], true)} to ${dayLabel(dates[days - 1], true)}, checked on ${plural(seen.length, "day", "days")}; the highest is ${top}%`;
     return `<div class="uchart qchart">
       <div class="top"><span class="grow"><b>${esc(a.name)}</b> · weekly limit used, the day's highest · ${plural(seen.length, "day", "days")} checked · highest ${top}%</span>
-        <span class="legend">dashed line at 90%</span></div>
+        <span class="legend">dashed line at ${warn}%</span></div>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
         <line class="grid" x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}" vector-effect="non-scaling-stroke"/>
-        <line class="grid" x1="0" y1="${y90}" x2="${W}" y2="${y90}" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${bars}</svg>
+        <line class="grid" x1="0" y1="${yWarn}" x2="${W}" y2="${yWarn}" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${bars}</svg>
       <div class="ax" aria-hidden="true"><span>${esc(dayLabel(dates[0]))}</span><span>${esc(dayLabel(dates[Math.floor((days - 1) / 2)]))}</span><span>${esc(dayLabel(dates[days - 1]))}</span></div></div>`;
   };
   const charts = accounts.map(chart).filter(Boolean).join("");
@@ -298,13 +299,13 @@ function renderUsage() {
     ${note}
     ${quotaHistoryHtml(d.days)}
     <div class="ext-head"><h2>Top projects</h2><span class="hint">${d.projects_count > d.projects.length ? `the ${d.projects.length} with the most tokens, of ${d.projects_count}` : "by tokens"} · ${esc(who)} · last ${d.days} days</span></div>
-    <div class="table uproj"><table><thead><tr><th>Project</th>${all ? "<th>Profile</th>" : ""}<th class="r">Replies</th><th class="r">Tokens</th><th class="r">Estimated cost</th></tr></thead><tbody>${projects}</tbody></table></div>
+    <div class="table uproj" tabindex="0" role="region" aria-label="Top projects"><table><thead><tr><th>Project</th>${all ? "<th>Profile</th>" : ""}<th class="r">Replies</th><th class="r">Tokens</th><th class="r">Estimated cost</th></tr></thead><tbody>${projects}</tbody></table></div>
     <div class="ext-head"><h2>Most expensive sessions</h2><span class="hint">the ${plural(d.sessions.length, "conversation", "conversations")} with the highest estimated cost, then the most tokens · open one to read it</span></div>
-    <div class="table usess"><table><thead><tr><th>Conversation</th><th>Project</th>${all ? "<th>Profile</th>" : ""}<th>Last reply</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Estimated cost</th></tr></thead><tbody>${sessions}</tbody></table></div>
+    <div class="table usess" tabindex="0" role="region" aria-label="Most expensive sessions"><table><thead><tr><th>Conversation</th><th>Project</th>${all ? "<th>Profile</th>" : ""}<th>Last reply</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Estimated cost</th></tr></thead><tbody>${sessions}</tbody></table></div>
     <div class="ext-head"><h2>Models</h2><span class="hint">cache write and cache read are priced differently from input</span></div>
-    <div class="table"><table><thead><tr><th>Model</th><th class="r">Replies</th><th class="r">Input</th><th class="r">Output</th><th class="r">Cache write</th><th class="r">Cache read</th><th class="r">Estimated cost</th></tr></thead><tbody>${models}</tbody></table></div>
+    <div class="table" tabindex="0" role="region" aria-label="Models"><table><thead><tr><th>Model</th><th class="r">Replies</th><th class="r">Input</th><th class="r">Output</th><th class="r">Cache write</th><th class="r">Cache read</th><th class="r">Estimated cost</th></tr></thead><tbody>${models}</tbody></table></div>
     ${profs ? `<div class="ext-head"><h2>Profiles</h2><span class="hint">a reply copied into another conversation or profile counts once</span></div>
-    <div class="table"><table><thead><tr><th>Profile</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Estimated cost</th></tr></thead><tbody>${profs}</tbody></table></div>` : ""}
+    <div class="table" tabindex="0" role="region" aria-label="Profiles"><table><thead><tr><th>Profile</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Estimated cost</th></tr></thead><tbody>${profs}</tbody></table></div>` : ""}
     ${T.unpriced_tokens ? `<p class="hint">* without the tokens of models that have no list price.</p>` : ""}`;
   bindUsage();
 }
@@ -411,7 +412,7 @@ async function showChanges(name, trigger) {
   dr.innerHTML = `<div class="dh"><h2>${esc(b.title)}</h2><button class="btn small" id="ch-close">Close</button></div>
     <div class="db" id="ch-body"><div class="empty">${LOADER} Comparing the backup with the files as they are now…</div></div>`;
   const close = () => { bg.remove(); dr.remove(); document.removeEventListener("keydown", onKey); refocus(trigger); };
-  const onKey = e => { if (e.key === "Escape") close(); else trapTab(e, dr); };
+  const onKey = e => { if (!onTop(bg)) return; if (e.key === "Escape") close(); else trapTab(e, dr); };
   bg.onclick = close; document.addEventListener("keydown", onKey);
   document.body.append(bg, dr);
   $("#ch-close", dr).onclick = close; $("#ch-close", dr).focus();
