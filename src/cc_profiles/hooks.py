@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 
-from .core import ApiError, Backup, load_settings, pretty, profile, profiles, read_json, session_hint
+from .core import ApiError, Backup, load_settings, pretty, profile, profiles, read_json, session_hint, skip_missing
 from .settings import (effective, no_targets, plan_message, save_settings_file, settings_files)
 
 # ---------------------------------------------------------------------------
@@ -298,6 +298,8 @@ def hook_copy_plan(pid, at, only=None):
     apply, skip = [], []
     for o in profiles():
         if o["id"] == pid or (only and o["id"] != only):
+            continue
+        if skip_missing(o, skip):
             continue
         path = settings_files(o)["settings"]
         real = os.path.realpath(path)

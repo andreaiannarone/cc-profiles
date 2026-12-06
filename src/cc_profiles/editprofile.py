@@ -8,9 +8,11 @@ import re
 import shutil
 
 from .core import (
+    ACCOUNT_KEYS,
     ApiError,
     Backup,
     CONFIG_FILE,
+    check_label,
     active_session,
     fault_point,
     load_config,
@@ -47,6 +49,7 @@ def op_update_profile(pid, label, command):
     others = [p for p in cfg["profiles"] if p["id"] != pid]
     if not label:
         raise ApiError("The name cannot be empty")
+    check_label(label)
     if any(p["label"].lower() == label.lower() for p in others):
         raise ApiError("A profile with this name already exists")
     old_cmd = entry.get("command", "")

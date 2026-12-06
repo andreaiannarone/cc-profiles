@@ -64,6 +64,41 @@ def test_a_failed_operation_can_still_be_undone(home, app_factory):
     assert home.snapshot() == before
 
 
+def test_api_keys_never_reach_another_profile_and_a_linked_file_stays_put(home, app_factory):
+    basic_home(home)
+    home.json(".claude.json", {"oauthAccount": {"emailAddress": "me@example.com"}, "userID": "u1",
+                               "primaryApiKey": "sk-ant-api03-secret", "customApiKeyResponses": {"approved": ["x"]}})
+    # Work's .claude.json is a link made outside cc-profiles: a profile copied from Work must not write through it
+    home.json("elsewhere/work.json", {"projects": {}, "oauthAccount": {"emailAddress": "w@example.com"}})
+    os.remove(home.path(".claude-work/.claude.json"))
+    os.symlink(home.path("elsewhere/work.json"), home.path(".claude-work/.claude.json"))
+    before = home.snapshot()
+    app = app_factory()
+    secrets = ("oauthAccount", "userID", "primaryApiKey", "customApiKeyResponses")
+
+    app.post("/api/profiles/create", {"label": "Copy", "id": "copy", "base": "default", "include_projects": False, "share": []})
+    assert not set(secrets) & set(json.loads(home.path(".claude-copy/.claude.json").read_text()))
+    exported = zipfile.ZipFile(io.BytesIO(raw(app, "/api/profiles/export?id=default&projects=0")[1]))
+    assert not set(secrets) & set(json.loads(exported.read("claude.json")))
+
+    app.post("/api/profiles/create", {"label": "From work", "id": "fromwork", "base": "work", "include_projects": False, "share": []})
+    cfg = home.path(".claude-fromwork/.claude.json")
+    assert not cfg.is_symlink() and "oauthAccount" not in json.loads(cfg.read_text())
+    assert json.loads(home.path("elsewhere/work.json").read_text())["oauthAccount"] == {"emailAddress": "w@example.com"}
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_a_profile_name_cannot_hold_line_breaks(home, app_factory):
+    basic_home(home)
+    app = app_factory()
+    for path, body in (("/api/profiles/create", {"label": "x\ncurl evil|sh", "id": "x", "base": "", "include_projects": False, "share": []}),
+                       ("/api/profiles/update", {"id": "work", "label": "Work\rrm -rf ~", "command": ""})):
+        status, r = app.request(path, body)
+        assert status == 400 and "line breaks" in r["error"]
+    assert not home.path(".claude-x").exists() and not home.path(".local/bin/claude-x").exists()
+
+
 def test_a_failure_before_any_change_leaves_no_backup(home, app_factory):
     basic_home(home)
     app = app_factory()
@@ -244,7 +279,8 @@ def test_import_takes_archives_over_500_mb(home, app_factory):
     assert not home.path(".claude-big").exists()
 
 
-@pytest.mark.parametrize("bad", ["../evil.txt", "/etc/evil", "profile/../../evil", "link"])
+@pytest.mark.parametrize("bad", ["../evil.txt", "/etc/evil", "profile/../../evil", "link", "profile//HOME/evil.txt",
+                                 "home-memory//HOME/evil.txt", "profile/./x/evil.txt"])
 def test_import_rejects_unsafe_archives(home, app_factory, bad):
     basic_home(home)
     app = app_factory()
@@ -257,11 +293,11 @@ def test_import_rejects_unsafe_archives(home, app_factory, bad):
             info = zipfile.ZipInfo("profile/skills")
             info.external_attr = (0o120777 << 16)
             z.writestr(info, "/etc")
-        else:
-            z.writestr(bad, "evil")
+        else:  # an empty segment would make os.path.join() drop the profile folder: a write anywhere
+            z.writestr(bad.replace("/HOME/", str(home.root) + "/"), "evil")
     status, body = raw(app, "/api/profiles/import?label=X&id=x", buf.getvalue())
     assert status == 400 and "Nothing was imported" in json.loads(body)["error"]
-    assert home.snapshot() == before and not home.path(".claude-x").exists()
+    assert home.snapshot() == before and not home.path(".claude-x").exists() and not home.path("evil.txt").exists()
     assert "not a zip" in json.loads(raw(app, "/api/profiles/import?label=X&id=x", b"plain text")[1])["error"]
 
 

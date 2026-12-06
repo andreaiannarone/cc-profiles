@@ -52,7 +52,16 @@ The ⓘ button at the top right opens a panel with:
 
 On macOS the cc-profiles card also says whether the [Mac app](../mac-app.md) is in Applications: **Add Mac app** creates it, and **Update Mac app** shows when it is from another version or uses another port than this server. Both make a backup.
 
-The **cc-profiles settings** card holds the app's own choices, kept in your browser. **Theme** is **Dark** (the default), **Light**, or **System**, which follows your computer's appearance and switches with it.
+The **cc-profiles settings** card holds the app's own choices:
+
+- **Theme**: **Dark** (the default), **Light**, or **System**, which follows your computer's appearance and switches with it. Kept in your browser.
+- **Plan limits**: whether the bars show how much is used or how much is left. Kept in your browser.
+- **Warn at** and **Then go on in**: when a plan limit counts as near, and which account's profile to suggest then. See [Near the limit](profiles.md#near-the-limit-the-profile-to-go-on-in).
+- **Open projects in**: the terminal **Open in Terminal** uses, when more than one is installed.
+- **Automatic export**: every profile exported every day or week. See [Automatic export](export-import.md#automatic-export).
+- Whether cc-profiles checks for a new version by itself, once a day.
+
+All but the theme and **Plan limits** go to `~/.cc-profiles/config.json` with a backup (see [Configuration](../configuration.md)).
 
 Below them, **What's new** shows the release notes of the last versions, and **Report a problem…** opens a bug report on GitHub with the versions of cc-profiles, Claude Code, Python and your system already filled in. Nothing is sent until you submit the form, and you can read and change every field first.
 

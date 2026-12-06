@@ -132,8 +132,8 @@ def op_memory_share(pid, name, from_pid=None, on=True):
         bk = Backup("memory-share", f"Memory of {pretty(path_index().get(name)) or name}: {prof['label']} separated")
         real = os.path.realpath(mine)
         bk.stash(mine, "memory-link")  # the link: restoring puts it back
+        bk.created(mine)  # journaled first: a copy that fails halfway is still removed by Restore
         shutil.copytree(real, mine, symlinks=True)
-        bk.created(mine)
         return {"message": f"{prof['label']} now has its own copy of this memory: changes no longer reach "
                            f"{holder['label']}.", "backup": bk.close()}
     prof, holder, md, mine = check_memory_share(pid, name, from_pid)

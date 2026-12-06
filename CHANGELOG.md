@@ -5,6 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- Importing a profile, a template or an automatic export can no longer write outside the new profile's folder: a crafted archive with an empty path segment (`profile//Users/…`) could overwrite any file in your home. Every entry is now checked twice.
+- A Console API key (`primaryApiKey`) is no longer copied into new profiles, exports (the automatic ones on iCloud Drive included) or imports, like the login already was.
+- A new profile copied from one whose `.claude.json` or plugin files are links made outside cc-profiles no longer writes through those links into the original profile's files.
+- A profile's name can no longer hold line breaks or control characters, which would end up in its launcher and terminal scripts. The import dialog says that a profile's hooks, MCP servers and status line run commands on this computer.
+- Mac app: the window can be moved again by dragging the strip at its top, and a double click there zooms or minimizes it as set in System Settings. While a dialog or the About panel is open, a click on that strip closes it, as elsewhere.
+- Mac app: the **System** theme follows macOS's appearance, and the window no longer flashes the old dark color while the page loads.
+- "Copy to every profile" (skills, subagents, slash commands, hooks, settings, permissions, status line, keyboard shortcuts) skips a profile whose folder was removed outside cc-profiles, instead of recreating its folder or stopping halfway.
+- Automatic export: an export that stops on an unexpected error keeps the last one, so the next automatic export is not put off a day or a week, and an automatic export that fails is shown too, not only one started with **Export now**.
+- Near the limit: after Undo or a restore, the page warns at the restored **Warn at** without a reload; the profile suggested on one card is updated as soon as another account has room again; two accounts with the same email (personal and a Team organization) no longer get each other's suggestion.
+- Usage: the plan limits chart follows **Warn at**, like the Profiles cards, instead of fixed 75 % and 90 %.
+- A copy that fails halfway (separating a shared item, a project or a memory, copying a skill) is now removed by Restore.
+- Accessibility: switches show the focus ring when reached with the keyboard.
+- Accessibility: a dialog opened from another (What's new from the About panel, a confirmation over a dialog) takes Esc and Tab alone: Esc no longer closes both, and Tab no longer gets stuck.
+- Accessibility: dialogs with only text (keyboard shortcuts, What's new, restarting) take the focus, so screen readers enter them.
+- Accessibility: switches that are off and the borders of text fields and menus have a 3:1 contrast with the card, as WCAG asks of controls.
+- Accessibility: confirmations are read by screen readers (a polite live region), and the Usage tables can be scrolled with the keyboard on a phone.
+
 ## [0.8.9] - 2026-12-06
 
 ### Fixed

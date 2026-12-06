@@ -197,6 +197,9 @@ def test_near_the_limit_names_the_profile_to_go_on_in(home, app_factory, claude_
     assert to == {"profile": free["id"], "label": free["label"], "command": free["command"], "email": "free@example.com",
                   "name": "", "used": 20, "week_resets": "2026-11-09T10:00:00+00:00"}  # most left
     assert near["full@example.com"]["to"]["email"] == "free@example.com"
+    # matched on the account's own profile, as /api/accounts names it: one email can be two accounts
+    keys = {c["email"]: c["quota_profile"] for c in app.get("/api/accounts")["accounts"]}
+    assert all(a["key"] == keys[a["email"]] for a in sw["accounts"])
 
     before = home.snapshot()
     config = home.path(".cc-profiles/config.json").read_text()

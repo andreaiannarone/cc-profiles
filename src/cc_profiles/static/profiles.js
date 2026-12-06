@@ -34,7 +34,7 @@ function accountsHtml() {
     return `<div class="hcard acard"><div class="ahead"><h2>${esc(c.name || c.email)} ${c.plan ? `<span class="badge b-none">${esc(c.plan)}</span>` : ""}</h2>
       ${who ? `<span class="hint">${who}</span>` : ""}</div>
       ${c.quota_profile ? quotaHtml(c.quota_profile) : ""}
-      ${switchHtml(c.email)}
+      ${switchHtml(c.quota_profile)}
       <div class="afoot"><span class="aprofs"><span class="hint">Used by</span>${c.profiles.map(x => `<span class="aprof${SIGN_IN[x.sign_in] ? " off" : ""}">${badge(x.id)}${SIGN_IN[x.sign_in] ? ` <span>${esc(SIGN_IN[x.sign_in])}</span>` : ""}</span>`).join("")}</span>
         ${facts.length ? `<span class="m">${esc(facts.join(" · "))}</span>` : ""}
         ${c.quota_profile ? quotaCheckHtml(c.quota_profile) : ""}</div></div>`;
@@ -52,7 +52,8 @@ function loadQuotas(only, fresh) {
         S.quota[id] = q;
         redrawQuota(id);
         if (q?.state === "ok" && q.limits.some(l => l.percent >= quotaWarn())) loadSwitch().then(() => warnQuota(c, q));
-        else { if (S.qswitch) S.qswitch.accounts = S.qswitch.accounts.filter(a => a.email !== c.email); redrawSwitch(c.email); }
+        // under the line now: the server says again where every other account should go on (this one may have room now)
+        else if (S.qswitch?.accounts.length) loadSwitch();
       });
   }
 }
@@ -65,22 +66,23 @@ const quotaWarn = () => S.qprefs?.warn || 90;
 async function loadQuotaPrefs() { try { S.qprefs = await api("/api/quota/prefs"); } catch {} }
 async function loadSwitch() {
   try { S.qswitch = await api("/api/quota/switch"); S.qprefs = S.qswitch; } catch { return; }
-  for (const a of S.accounts?.accounts || []) redrawSwitch(a.email);
+  for (const a of S.accounts?.accounts || []) redrawSwitch(a.quota_profile);
 }
-const switchFor = email => S.qswitch?.accounts.find(a => a.email === email);
+// by the account's own profile (quota_profile): one email can be two accounts, personal and a Team organization
+const switchFor = key => key ? S.qswitch?.accounts.find(a => a.key === key) : undefined;
 const limitName = l => l.label === "5 h" ? "5-hour" : l.label.toLowerCase();
-function switchHtml(email) {
-  const s = switchFor(email);
-  if (!s) return `<div class="qswitch" data-qswitch="${esc(email)}" hidden></div>`;
+function switchHtml(key) {
+  const s = switchFor(key);
+  if (!s) return `<div class="qswitch" data-qswitch="${esc(key || "")}" hidden></div>`;
   const near = s.near.map(l => `${l.percent}% of the ${limitName(l)} limit`).join(", ");
   const to = s.to;
-  return `<div class="qswitch" data-qswitch="${esc(email)}"><span class="qnear">${esc(near)} used.</span>
+  return `<div class="qswitch" data-qswitch="${esc(key)}"><span class="qnear">${esc(near)} used.</span>
     ${to ? `Go on in ${badge(to.profile)} <span class="hint">${esc(to.name || to.email)} · ${to.used}% used</span>
       ${to.command ? `<code>${esc(to.command)}</code> <button class="btn small" data-qcopy="${esc(to.command)}">Copy command</button>` : ""}`
       : `<span class="hint">No other account has room under ${S.qswitch.warn}%.</span>`}</div>`;
 }
-function redrawSwitch(email) {
-  document.querySelectorAll(".qswitch").forEach(el => { if (el.dataset.qswitch === email) el.outerHTML = switchHtml(email); });
+function redrawSwitch(key) {
+  document.querySelectorAll(".qswitch").forEach(el => { if (key && el.dataset.qswitch === key) el.outerHTML = switchHtml(key); });
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-qcopy]");
@@ -92,7 +94,7 @@ document.addEventListener("click", async e => {
 // and every 15 minutes (the server asks claude.ai at most every 5); the Mac app sends a notification
 // of its own instead, also with the window closed.
 async function watchQuotas() {
-  if (!S.qprefs) await loadQuotaPrefs();
+  await loadQuotaPrefs();  // every time: Undo, a restore or another window may have changed Warn at
   try { S.accounts = await api("/api/accounts"); } catch { return; }
   loadQuotas();
 }
@@ -100,7 +102,7 @@ function warnQuota(c, q) {
   if (IN_APP || q?.state !== "ok") return;
   let told = [];
   try { told = JSON.parse(localStorage.getItem("cc-profiles.quota-warned") || "[]"); } catch {}
-  const to = switchFor(c.email)?.to;
+  const to = switchFor(c.quota_profile)?.to;
   for (const l of q.limits.filter(l => l.percent >= quotaWarn())) {
     const key = `${c.email}|${l.label}|${l.resets_at || ""}`;
     if (told.includes(key)) continue;
@@ -358,7 +360,7 @@ function githubAccountsHtml() {
         : `<button class="btn small danger" data-ghremove="${esc(a.user)}">Remove…</button>`}</td></tr>`).join("");
   return `<div class="ext-head"><h2>Accounts</h2><span class="hint">Every GitHub account signed in on this computer. A new one is added in <code>${esc(g.accounts_dir)}</code>, so no profile changes: connect it to a profile above.</span>
       <button class="btn" id="gh-addacc">Add account…</button></div>
-    <div class="table ghtable">${rows ? `<table><thead><tr><th>Account</th><th>Used by</th><th>Folders</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+    <div class="table ghtable">${rows ? `<table><thead><tr><th>Account</th><th>Used by</th><th>Folders</th><th><span class="vh">Actions</span></th></tr></thead><tbody>${rows}</tbody></table>`
       : `<div class="empty">No GitHub account is signed in yet: add one.</div>`}</div>`;
 }
 function signInAnother(p) {

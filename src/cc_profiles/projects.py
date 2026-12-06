@@ -119,8 +119,8 @@ def carry_memory_link(s, d, bk):
         os.symlink(os.path.relpath(real, os.path.dirname(d)), d)
         bk.created(d)
     elif os.path.isdir(real):
+        bk.created(d)  # journaled first: a copy that fails halfway is still removed by Restore
         shutil.copytree(real, d, symlinks=True)
-        bk.created(d)
         bk.note("the shared memory is now a copy of its own")
 
 
@@ -517,8 +517,8 @@ def op_project_share(pid, name, from_pid=None, on=True):
         bk = Backup("project-share", f"{where}: {prof['label']} separated from {holder['label']}")
         real = os.path.realpath(mine)
         bk.stash(mine, "project-link")  # the link: restoring puts it back
+        bk.created(mine)  # journaled first: a copy that fails halfway is still removed by Restore
         shutil.copytree(real, mine, symlinks=True)
-        bk.created(mine)
         return {"message": f"{prof['label']} now has its own copy of this project: new conversations no longer "
                            f"reach {holder['label']}.", "backup": bk.close()}
     prof, holder, hd, mine = check_project_share(pid, name, from_pid)

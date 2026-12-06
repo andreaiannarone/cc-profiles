@@ -65,6 +65,17 @@ class ApiError(Exception):
         self.status = status
 
 
+# What a profile's .claude.json holds of its login and account: never copied into another
+# profile, an export or an import (a Console API key included).
+ACCOUNT_KEYS = ("oauthAccount", "userID", "primaryApiKey", "customApiKeyResponses")
+
+
+def check_label(label):
+    """A profile's name goes into launchers and terminal scripts: no line breaks or control characters."""
+    if re.search(r"[\x00-\x1f\x7f]", label or ""):
+        raise ApiError("The name cannot contain line breaks or control characters")
+
+
 def expand(p):
     return os.path.expanduser(p)
 
@@ -200,6 +211,15 @@ def profiles():
 def folder_missing(prof):
     """Whether the profile's folder is gone (removed outside cc-profiles): nothing can be written there."""
     return not os.path.isdir(prof["dir_abs"])
+
+
+def skip_missing(prof, skip):
+    """For the "every profile" plans: a profile whose folder is gone is skipped (and said so),
+    never written to, or bk.mkdir() would recreate loose folders where the profile was."""
+    if folder_missing(prof):
+        skip.append({"id": prof["id"], "label": prof["label"], "reason": "its folder is missing"})
+        return True
+    return False
 
 
 def missing_folder_message(folder):

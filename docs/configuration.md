@@ -25,7 +25,7 @@ cc-profiles --version
 | `stop` | | stop the server running on the port. A write in progress finishes first; another program on the port is left alone |
 | `restart` | | `stop`, then `open` without the browser: use it after an update, then reload the page |
 | `install-command` | | add the `/cc-profiles` command to Claude Code: writes `commands/cc-profiles.md` in every profile that does not share `commands`, with a backup. Never overwrites a file it did not create, and does nothing if the command is up to date. The server does the same the first time it starts, and later only rewrites outdated copies; you need this command only to add it back where you deleted it. With `--off`, cc-profiles stops adding and updating it (`"slash_command": false` in `config.json`) |
-| `install-app` | | macOS: put cc-profiles in `~/Applications/cc-profiles.app`, an app with its own window, Dock icon and menus (see [Mac app](mac-app.md)). With `--port`, the app uses that port. Never overwrites an app it did not create, and does nothing if the app is up to date. The server does the same the first time it starts on macOS; later it only rewrites the app when cc-profiles was updated or moved, so an app you delete stays deleted. With `--off`, the server never adds it (`"mac_app": false` in `config.json`) |
+| `install-app` | | macOS: put cc-profiles in `~/Applications/cc-profiles.app`, an app with its own window, Dock icon and menus (see [Mac app](mac-app.md)). With `--port`, the app uses that port. Never overwrites an app it did not create, and does nothing if the app is up to date. The server does the same the first time it starts on macOS; later it only rewrites the app when cc-profiles was updated or moved, so an app you delete stays deleted. With `--off`, the server never adds it (`"mac_app": false` in `config.json`). Linux: add the desktop entry `~/.local/share/applications/cc-profiles.desktop` with its icon, so cc-profiles is in the app menu and opens in its own browser window; `--off` sets `"linux_app": false` |
 | `reinstall` | | install cc-profiles again from scratch with the tool it was installed with (`pipx install --force`, `uv tool install --force --reinstall`, `brew reinstall` or `pip install --force-reinstall`), for when something is broken. Stops the server first and starts it again afterwards if it was running. `~/.cc-profiles` (settings, templates, backups) and the profiles are kept. Asks before doing anything; `--yes` skips the question. A source checkout cannot reinstall itself |
 | `uninstall` | | remove cc-profiles: stops the server, stops adding `/cc-profiles` and removes the copies it wrote (with a backup), removes the [profile by folder](guides/profile-by-folder.md) line and the [Mac app](mac-app.md), then uninstalls the app with the tool it was installed with. Keeps `~/.cc-profiles` unless `--purge`. Never touches the profiles. Asks before doing anything; `--yes` skips the question. See [Uninstall](uninstall.md) for what stays |
 | `label` | | print the active profile's name and exit (see [Status line](status-line.md)) |
@@ -61,6 +61,11 @@ You can also run it as a module: `python3 -m cc_profiles`.
 | `CC_PROFILES_EXPORT_DIR` | where the automatic exports go, instead of iCloud Drive or `~/.cc-profiles/exports` |
 | `CC_PROFILES_EXPORT_TICK` | **for tests**: seconds between two checks of whether an automatic export is due (900 by default) |
 | `CC_PROFILES_FAULT` | **for tests**: makes the operation step with that name fail, to test that a failed operation stays restorable |
+| `CC_PROFILES_LINUX_APP` | `0`: at start, do not add the Linux desktop entry (the tests set it); `1`: add it on any system (tests) |
+| `CC_PROFILES_APP_BROWSER` | **for tests**: the browser the Linux desktop entry opens the page in, empty for none |
+| `CC_PROFILES_SHELL` | **for tests**: the login shell asked which programs your terminal finds (your `$SHELL` by default) |
+| `CC_PROFILES_USAGE_URL` | **for tests and the sandbox**: where the plan's usage limits are asked, instead of Anthropic's API (a `file://` URL) |
+| `CC_PROFILES_GITHUB_API` | **for tests**: GitHub's public API, asked for an account's noreply address (the suggested commit identity) |
 | `CC_PROFILES_SOURCE` | for `install.sh`: install from this folder instead of PyPI |
 | `CLAUDE_CONFIG_DIR` | read by `cc-profiles label` to know the active profile; when it is set, the [profile by folder](guides/profile-by-folder.md) function leaves it as it is |
 
@@ -130,6 +135,26 @@ Optional, `"day"` or `"week"`; absent means off. Every profile is exported that 
 
 Optional, `true` or `false`; absent means `true`. With `true`, cc-profiles asks PyPI for its latest version at most once a day (soon after it starts, then daily while it runs) and shows when a new one is out; it never installs anything on its own. With `false`, it asks only when you click **Check for updates**. Set it from the About panel. The last answer is kept in `~/.cc-profiles/update-check.json`.
 
+### `terminal`
+
+The terminal **Open in Terminal** uses. On macOS `"Terminal"`, `"iTerm"` or `"Ghostty"`; on Linux `"GNOME Terminal"`, `"Konsole"`, `"Xfce Terminal"`, `"kitty"`, `"Alacritty"`, `"WezTerm"`, `"Ghostty"` or `"Default terminal"` (`x-terminal-emulator`). Set from the About panel (**cc-profiles settings**) when more than one is installed; when unset, or set to one that is gone, the first installed in that order.
+
+### `quota_warn`
+
+Optional, `75`, `80`, `85`, `90` or `95`; absent means `90`. The share of a plan limit from which the Profiles tab, the Usage chart and the Mac app warn and name the profile of another account to go on in (the bars turn violet 15 points under it). Set it from the About panel (**Warn at**). See [Near the limit](guides/profiles.md#near-the-limit-the-profile-to-go-on-in).
+
+### `quota_strategy`
+
+Optional, `"most"`, `"weekly"` or `"order"`; absent means `"most"`. Which account near the limit suggests going on in: the one with the most left, the one whose weekly limit resets first, or the first in the profiles' order. Set it from the About panel (**Then go on in**).
+
+### `linux_app`
+
+Linux. Like `mac_app`, for the desktop entry `~/.local/share/applications/cc-profiles.desktop`: absent until the first start adds it, `false` (`cc-profiles install-app --off`) means it is never added.
+
+### `slash_command`
+
+Optional; absent until the first start, which adds `/cc-profiles` to every profile. `false` (`cc-profiles install-command --off`) means cc-profiles never adds or updates it.
+
 ## Templates
 
 Profile templates are `.zip` files in `~/.cc-profiles/templates/<name>.zip`, in the export format without conversations, memories or credentials. See [Templates](guides/profiles.md#templates).
@@ -141,8 +166,7 @@ Profile templates are `.zip` files in `~/.cc-profiles/templates/<name>.zip`, in 
 | profile folders and `~/.claude.json` | the operations you run |
 | `~/.local/bin/<command>` | creating, editing or deleting a profile (launcher scripts). Only files containing `# managed by cc-profiles` are ever rewritten or removed |
 | `~/.config/gh`, `~/.config/gh-<id>`, `~/.config/gh-accounts` | GitHub CLI folders. At start, each profile without one gets `~/.config/gh-<id>` (a copy of `config.yml` and of `hosts.yml` without any token line), and `GH_CONFIG_DIR` in the `env` of its `settings.json`; picking an account rewrites the `user:` line of its `hosts.yml`, removing an account its entry. At start, a profile without a commit identity gets the one of its account (`GIT_AUTHOR_*` and `GIT_COMMITTER_*` in its `env`). Tokens in the system keychain are never read or written. See [A GitHub account per profile](guides/profiles.md#a-github-account-per-profile) |
+| `~/Applications/cc-profiles.app` | macOS, the [Mac app](mac-app.md): only an app marked as made by cc-profiles is ever rewritten or removed |
+| `~/.local/share/applications/cc-profiles.desktop` and its icon | Linux, the desktop entry (`linux_app`); only a file marked as made by cc-profiles is ever rewritten or removed |
+| `iCloud Drive/cc-profiles exports` (or `~/.cc-profiles/exports`) | the [automatic exports](guides/export-import.md#automatic-export); only files named `cc-profile-<id>-<date>.zip` are ever removed |
 | `~/.zshrc`, `~/.bashrc`, `~/.bash_profile` | only to rename or remove a profile alias that was already there, together with the `# Claude Code:` comment line above it; and to add or remove the one line ending in `# cc-profiles: profile by folder` when you turn [profile by folder](guides/profile-by-folder.md) on or off |
-
-### `terminal`
-
-The terminal **Open in Terminal** uses. On macOS `"Terminal"`, `"iTerm"` or `"Ghostty"`; on Linux `"GNOME Terminal"`, `"Konsole"`, `"Xfce Terminal"`, `"kitty"`, `"Alacritty"`, `"WezTerm"`, `"Ghostty"` or `"Default terminal"` (`x-terminal-emulator`). Set from the About panel (**cc-profiles settings**) when more than one is installed; when unset, or set to one that is gone, the first installed in that order.

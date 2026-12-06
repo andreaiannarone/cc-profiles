@@ -60,14 +60,20 @@ let brokenHint = """
     """
 let retryScheme = "cc-profiles-app"
 
-// Tells the app the page's background color (for the title bar) and whether a new version of
-// cc-profiles is out (the ⓘ button gets the has-update class, its title names the version),
-// now and whenever they change. It runs in its own world: the page's scripts do not see it,
+// Tells the app the page's background color (for the title bar), its theme (dark, light or
+// system: with system the window follows macOS, so the page's prefers-color-scheme does too),
+// whether a dialog or the About panel is open (the strip under the title bar then belongs to
+// the page, so a click there closes them), and whether a new version of cc-profiles is out
+// (the ⓘ button gets the has-update class, its title names the version), now and whenever they change. It runs in its own world: the page's scripts do not see it,
 // and its CSP does not apply.
 let pageWatch = """
     (() => {
-      let color = "", update = null;
+      let color = "", update = null, theme = "", overlay = null;
       const send = () => {
+        const t = document.documentElement.getAttribute("data-theme") || "dark";
+        if (t !== theme) { theme = t; webkit.messageHandlers.theme.postMessage(t); }
+        const o = !!document.querySelector(".modal-bg, .drawer-bg");
+        if (o !== overlay) { overlay = o; webkit.messageHandlers.overlay.postMessage(o ? "1" : "0"); }
         const c = getComputedStyle(document.body || document.documentElement).backgroundColor;
         if (c && c !== color) { color = c; webkit.messageHandlers.background.postMessage(c); }
         const b = document.querySelector("#about-btn");
@@ -76,7 +82,7 @@ let pageWatch = """
       };
       const soon = () => { send(); setTimeout(send, 400); };  // after a background transition, too
       new MutationObserver(soon).observe(document.documentElement,
-        { attributes: true, subtree: true, attributeFilter: ["class", "title", "data-theme"] });
+        { attributes: true, childList: true, subtree: true, attributeFilter: ["class", "title", "data-theme"] });
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", soon);
       soon();
     })();
@@ -127,11 +133,40 @@ struct Quota {
     let limits: [Limit]
     var next: String? = nil              // near the limit: "Work (claude-work), 12 % used", the profile to go on in
     var warn = 90                        // the warning line, chosen in the About panel
+    var key = ""                         // the account's quota_profile: one email can be two accounts
     var summary: String { limits.map { "\($0.label) \($0.percent)%" }.joined(separator: " · ") + " used" }
 }
 
 final class WebView: WKWebView {
     var onFolders: (([URL]) -> Void)?
+    var overlayOpen = false  // a dialog or the About panel: a click on its dimmed strip closes it
+
+    // The page runs under the transparent title bar (full-size content), so the strip at the top
+    // would go to the page and the window could not be moved. The page leaves it empty
+    // (--titlebar), so a click there moves the window, and a double click does what System
+    // Settings → Desktop & Dock says (zoom, minimize or nothing), as on any title bar.
+    func inTitlebar(_ pointInWindow: NSPoint) -> Bool {
+        guard let window = window else { return false }
+        return pointInWindow.y > window.contentLayoutRect.maxY
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if !overlayOpen, let parent = superview, inTitlebar(parent.convert(point, to: nil)) { return self }
+        return super.hitTest(point)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard !overlayOpen, inTitlebar(event.locationInWindow), let window = window else { return super.mouseDown(with: event) }
+        if event.clickCount == 2 {
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "Maximize" {
+            case "Minimize": window.miniaturize(nil)
+            case "None": break
+            default: window.zoom(nil)
+            }
+        } else {
+            window.performDrag(with: event)
+        }
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
@@ -162,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var recent: [[String: Any]] = []     // the recent projects, for the Dock icon's menu
     var labels: [String: String] = [:]   // profile id → name
     var quota: [Quota] = []              // the accounts' plan limits, for the menu bar
+    var pageTheme = "dark"               // the page's theme: dark, light or system
     let defaults = UserDefaults.standard
 
     var home: URL { URL(string: "http://127.0.0.1:\(launch?.port ?? 4777)/")! }
@@ -183,7 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         config.userContentController.addUserScript(WKUserScript(
             source: "document.documentElement.style.setProperty('--titlebar', '\(Int(titlebar))px')",
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
-        for name in ["background", "update"] {
+        for name in ["background", "update", "theme", "overlay"] {
             config.userContentController.add(self, contentWorld: .defaultClient, name: name)
         }
         web = WebView(frame: .zero, configuration: config)
@@ -197,8 +233,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         window.title = "cc-profiles"
         window.titleVisibility = .hidden  // the page shows the name; the title bar is the page's color
         window.titlebarAppearsTransparent = true
-        // dark, the page's default, until the page tells its own
-        window.backgroundColor = NSColor(srgbRed: 0x16 / 255, green: 0x15 / 255, blue: 0x13 / 255, alpha: 1)
+        // dark, the page's default (--bg), until the page tells its own
+        window.backgroundColor = NSColor(srgbRed: 0x06 / 255, green: 0x08 / 255, blue: 0x0b / 255, alpha: 1)
         window.appearance = NSAppearance(named: .darkAqua)
         window.tabbingMode = .disallowed
         window.minSize = NSSize(width: 720, height: 480)
@@ -323,7 +359,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if message.name == "background", let color = parseColor(body), let rgb = color.usingColorSpace(.sRGB) {
             window.backgroundColor = color
             let light = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent > 0.5
-            window.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+            // with System the window follows macOS (nil): pinning it would pin the page's theme too
+            window.appearance = pageTheme == "system" ? nil : NSAppearance(named: light ? .aqua : .darkAqua)
+        } else if message.name == "theme" {
+            pageTheme = body
+            if body == "system" { window.appearance = nil }
+        } else if message.name == "overlay" {
+            web.overlayOpen = body == "1"
         } else if message.name == "update" {
             updateAvailable(body == "-" ? nil : body)
         }
@@ -827,7 +869,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let plan = account["plan"] as? String ?? ""
             return Quota(email: account["email"] as? String ?? name, title: plan.isEmpty ? name : "\(name) · \(plan)",
                          limits: limits.map { Limit(label: $0["label"] as? String ?? "", percent: ($0["percent"] as? NSNumber)?.intValue ?? 0,
-                                                    resets: $0["resets_at"] as? String ?? "") })
+                                                    resets: $0["resets_at"] as? String ?? "") }, key: id)
         }
         // near the limit: the profile to go on in, picked by the server with the strategy of the About panel
         if let sw = api("/api/quota/switch", wait: 12) as? [String: Any] {
@@ -835,7 +877,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let near = sw["accounts"] as? [[String: Any]] ?? []
             for i in fetched.indices {
                 fetched[i].warn = warn
-                guard let to = near.first(where: { $0["email"] as? String == fetched[i].email })?["to"] as? [String: Any],
+                guard let to = near.first(where: { $0["key"] as? String == fetched[i].key })?["to"] as? [String: Any],
                       let label = to["label"] as? String else { continue }
                 let command = to["command"] as? String ?? ""
                 let used = (to["used"] as? NSNumber)?.intValue ?? 0

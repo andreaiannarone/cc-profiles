@@ -143,11 +143,11 @@ def op_share(pid, item, on):
             raise ApiError("Not shared")
         s = os.path.realpath(t)
         bk.stash(t, f"{item}-link")  # the link itself: restoring puts it back
+        bk.created(t)  # journaled first: a copy that fails halfway is still removed by Restore
         if kind == "dir":
             shutil.copytree(s, t, symlinks=True)
         else:
             shutil.copy2(s, t)
-        bk.created(t)
         msg = f"{item}: {prof['label']} now has its own independent copy."
     return {"message": msg, "backup": bk.close()}
 

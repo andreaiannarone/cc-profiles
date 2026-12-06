@@ -11,6 +11,7 @@ import threading
 import time
 
 from .core import (
+    skip_missing,
     HOME,
     ApiError,
     Backup,
@@ -134,8 +135,8 @@ def op_skill_copy(pid, name, to_pid):
         raise ApiError(f"{dst['label']} already has a skill called {name}: delete it there first")
     bk = Backup("skill-copy", f"Copy skill {name}: {src['label']} → {dst['label']}")
     bk.mkdir(os.path.dirname(t))
+    bk.created(t)  # journaled first: a copy that fails halfway is still removed by Restore
     shutil.copytree(os.path.realpath(d), t, symlinks=True)
-    bk.created(t)
     return {"message": f"Skill {name} copied to {dst['label']}.", "backup": bk.close()}
 
 
@@ -148,6 +149,8 @@ def skill_all_plan(pid, name):
     apply, skip = [], []
     for o in profiles():
         if o["id"] == pid:
+            continue
+        if skip_missing(o, skip):
             continue
         t = skill_dir(o, name, must_exist=False)
         root = os.path.realpath(os.path.dirname(t))
@@ -174,8 +177,8 @@ def op_skill_copy_all(pid, name):
         o = profile(t["id"])
         dst = skill_dir(o, name, must_exist=False)
         bk.mkdir(os.path.dirname(dst))
+        bk.created(dst)  # journaled first: a copy that fails halfway is still removed by Restore
         shutil.copytree(d, dst, symlinks=True)
-        bk.created(dst)
         bk.note(f"{o['label']}: {t['detail']}")
     for s in plan["skip"]:
         bk.note(f"skipped {s['label']}: {s['reason']}")
@@ -318,6 +321,8 @@ def add_everywhere_plan(name, src=None):
     apply, skip = [], []
     for o in profiles():
         if src and o["id"] == src["id"]:
+            continue
+        if skip_missing(o, skip):
             continue
         real = os.path.realpath(o["config_abs"])
         cfg = read_json(o["config_abs"])
