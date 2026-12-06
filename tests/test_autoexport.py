@@ -36,6 +36,7 @@ def test_export_keep_three_and_restore_a_profile_that_is_gone(home, app_factory,
     assert "Exporting every profile" in app.post("/api/autoexport/run", {})["message"]
     s = wait_export(app)
     today = time.strftime("%Y-%m-%d")
+    assert not s["error"], s
     assert {r["id"]: r["file"] for r in s["results"]} == {
         "default": f"cc-profile-default-{today}.zip", "work": f"cc-profile-work-{today}.zip"}
     assert not any(r.get("error") for r in s["results"]) and s["next"] - s["last"] == 86400
@@ -55,7 +56,7 @@ def test_export_keep_three_and_restore_a_profile_that_is_gone(home, app_factory,
     row = next(p for p in app.get("/api/profiles") if p["id"] == "work")
     assert row["missing"] and row["restore_from"]["day"] == today
     s = wait_export(app) if app.post("/api/autoexport/run", {}) else None
-    assert [r.get("error", "")[:22] for r in s["results"] if r["id"] == "work"] == ["its folder is missing:"]
+    assert [r.get("error", "")[:22] for r in s["results"] if r["id"] == "work"] == ["its folder is missing:"], s
     assert (out / f"cc-profile-work-{today}.zip").exists()  # the exports of a missing folder are kept
 
     r = app.post("/api/profiles/restore-export", {"id": "work"})

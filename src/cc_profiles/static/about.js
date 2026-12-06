@@ -84,6 +84,7 @@ async function loadAutoExport(dr) {
     : x.last ? `Last export ${esc(when(x.last))}: ${plural(done.length, "profile", "profiles")}, ${esc(size(done.reduce((n, r) => n + (r.size || 0), 0)))} in ${where}.`
       + (x.next ? ` Next ${esc(when(x.next))}.` : "")
       + failed.map(r => `<br><span class="err-text">${esc(r.label)}: ${esc(r.error)}</span>`).join("")
+      + (x.error ? `<br><span class="err-text">The export stopped: ${esc(x.error)}</span>` : "")
     : `Every profile, conversations included and never the login, goes into ${where}; the last ${x.keep} of each are kept.`;
   box.innerHTML = `<div class="upd"><span class="dl" id="ab-exp-l">Automatic export</span>
       <div class="seg small" id="ab-exp" role="group" aria-labelledby="ab-exp-l">${EXPORT_EVERY.map(([k, l]) =>
