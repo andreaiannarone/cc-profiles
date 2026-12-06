@@ -3,6 +3,11 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.8.9] - 2026-12-06
+
+**Fixed**
+- Automatic export: an unexpected error on one profile no longer stops the export of the others, and an error that stops the whole export is shown in the About panel instead of leaving no trace.
+
 ## [0.8.8] - 2026-12-06
 
 **Added**
@@ -562,6 +567,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.8.9]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.5...v0.8.6
