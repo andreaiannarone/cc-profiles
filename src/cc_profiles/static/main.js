@@ -50,7 +50,7 @@ function showKeys() {
   const row = (k, what) => `<dt>${k}</dt><dd>${what}</dd>`;
   modal({ title: "Keyboard shortcuts", cancel: "Close",
     sub: "They work anywhere except while you type in a field or a dialog is open.",
-    body: `<dl class="keys">${row("<kbd>/</kbd>", "Search everything")}${row("<kbd>Esc</kbd>", "Close the search, a dialog or a panel")}${row("<kbd>?</kbd>", "Show this list")}
+    body: `<dl class="keys">${row("<kbd>/</kbd>", "Search everything")}${row("<kbd>Esc</kbd>", "Close the search, a dialog or a panel")}${row("<kbd>?</kbd>", "Show this list")}${row("<kbd>u</kbd>", "Undo the last operation, while its message is on screen")}
       ${GO_KEYS.map(([k, tab]) => row(`<kbd>g</kbd> <kbd>${k}</kbd>`, "Go to " + esc(name(tab)))).join("")}
       ${IN_APP ? `${row("<kbd>⌘</kbd> <kbd>1</kbd>…<kbd>9</kbd>", "Go to the first nine tabs")}${row("<kbd>⌘</kbd> <kbd>,</kbd>", "Settings")}
         ${row("<kbd>⌘</kbd> <kbd>F</kbd>", "Search everything")}${row("<kbd>⌘</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd>", "Zoom in, out, actual size")}` : ""}</dl>` });
@@ -70,6 +70,10 @@ document.addEventListener("keydown", e => {
   goPending = 0;
   if (e.key === "/") { e.preventDefault(); $("#gsearch").focus(); $("#gsearch").select(); }
   else if (e.key === "?") { e.preventDefault(); showKeys(); }
+  else if (e.key === "u") {  // Undo of the last operation, while its message is on screen: no need to reach the toast
+    const undo = /** @type {HTMLButtonElement | null} */ (document.querySelector("#toasts .toast[data-undo] .tact"));
+    if (undo) { e.preventDefault(); undo.click(); }
+  }
   else if (e.key === "g") goPending = Date.now();
 });
 

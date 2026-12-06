@@ -99,6 +99,9 @@ def share_plan(pid, item, on):
     if on:
         if st["shared"]:
             raise ApiError("Already shared")
+        users = item_linked_by(prof, item)
+        if users:
+            raise ApiError(linked_by_text(users, item, prof))
         if not os.path.lexists(s):
             items.append({"action": "create", "item": item, "from": "", "to": pretty(s)})
         if st["own"]:
@@ -126,6 +129,9 @@ def op_share(pid, item, on):
     if on:
         if st["shared"]:
             raise ApiError("Already shared")
+        users = item_linked_by(prof, item)
+        if users:
+            raise ApiError(linked_by_text(users, item, prof))
         if not os.path.lexists(s):  # the source does not exist yet: create it empty
             if kind == "dir":
                 bk.mkdir(s)
@@ -200,6 +206,11 @@ def everything_plan(pid, to=None, settings=False):
         dest = os.path.realpath(s)
         if os.path.islink(t) and os.path.realpath(t) == dest:
             items.append({"item": item, "desc": desc, "action": "already"})
+            continue
+        users = item_linked_by(prof, item)
+        if users:  # never a chain of links: those profiles would follow this one's link to the other
+            items.append({"item": item, "desc": desc, "action": "skip",
+                          "reason": f"{' and '.join(users)} {'uses' if len(users) == 1 else 'use'} it through a link"})
             continue
         row = {"item": item, "desc": desc, "action": "share", "join": [], "backup": []}
         if os.path.islink(t):  # a link to somewhere else: only the link goes, never files out of it
@@ -288,6 +299,28 @@ def op_share_everything(pid, to=None, settings=False):
         msg += " settings.json stays its own (GitHub account and commit identity)."
     msg += " Projects opened later in one profile only: run Share everything again." + session_hint(prof)
     return {"message": msg, "backup": bk.close()}
+
+
+def item_linked_by(prof, item):
+    """Other profiles whose same item is a link to this profile's one: replacing it with a link
+    would leave them reaching another profile through a chain of links."""
+    t = os.path.join(prof["dir_abs"], item)
+    real = None if os.path.islink(t) else os.path.realpath(t)
+    out = []
+    for p in profiles():
+        link = os.path.join(p["dir_abs"], item)
+        if p["id"] == prof["id"] or not os.path.islink(link):
+            continue
+        target = os.path.normpath(os.path.join(os.path.dirname(link), os.readlink(link)))
+        if target == os.path.normpath(t) or (real and os.path.realpath(link) == real):
+            out.append(p["label"])
+    return out
+
+
+def linked_by_text(users, item, prof):
+    who = " and ".join(users)
+    return (f"{who} {'uses' if len(users) == 1 else 'use'} the {item} of {prof['label']} through a link: "
+            f"separate {'it' if len(users) == 1 else 'them'} first, or share {who} from the same profile")
 
 
 def item_users(prof):

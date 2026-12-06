@@ -256,9 +256,11 @@ async function shareEverything(pid) {
     const items = p.items.filter(i => i.action === "share"), projects = p.projects.filter(r => r.action === "share");
     const done = p.items.filter(i => i.action === "already").length + p.projects.filter(r => r.action === "already").length;
     const skipped = p.projects.filter(r => r.action === "skip");
+    const heldItems = p.items.filter(i => i.action === "skip" && i.reason);
     if (!items.length && !projects.length) return `<p>${esc(p.profile)} already shares everything it can with ${esc(p.target)}.</p>`;
     return `${items.length ? `<div class="section-title">Settings and extensions</div><ul>${items.map(i => li(`<b>${esc(i.item)}</b>${i.join.length ? ` · ${plural(i.join.length, "item", "items")} only ${esc(p.profile)} has ${i.join.length === 1 ? "moves" : "move"} to ${esc(p.target)}` : ""}${i.backup.length ? ` · <span class="issue">${i.backup.length === 1 && i.backup[0] === i.item ? "its own copy" : esc(i.backup.join(", ")) + ` (different in ${esc(p.target)})`} goes to the backup</span>` : ""}`)).join("")}</ul>` : ""}
       ${projects.length ? `<div class="section-title">Projects</div><ul>${projects.map(r => li(`<code>${esc(r.pretty)}</code>${r.joins ? ` · ${plural(r.joins, "conversation", "conversations")} of ${esc(p.profile)} join` : ""}${r.holder !== p.target ? ` · held by ${esc(r.holder)}` : ""}`)).join("")}</ul>` : ""}
+      ${heldItems.length ? `<p class="hint">Not shared: ${heldItems.map(i => `<b>${esc(i.item)}</b> (${esc(i.reason)})`).join(", ")}.</p>` : ""}
       ${skipped.length ? `<p class="hint">Not shared: ${skipped.map(r => `<code>${esc(r.pretty)}</code> (${esc(r.reason)})`).join(", ")}.</p>` : ""}
       ${done ? `<p class="hint">${plural(done, "item is", "items are")} shared already.</p>` : ""}
       ${p.active ? `<div class="danger-box">A Claude Code session is open in ${esc(p.profile)} or ${esc(p.target)}: close it first, so it does not write into files while they move.</div>` : ""}`;

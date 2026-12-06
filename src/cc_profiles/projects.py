@@ -101,8 +101,8 @@ def merge_memory(s, d, bk, label):
         else:
             shutil.move(ms, mdst)
             bk.moved(ms, mdst)
-    if not os.listdir(s):
-        os.rmdir(s)
+    if not os.listdir(s):  # emptied: into the backup, so Restore brings it back even if it was empty to begin with
+        bk.stash(s)
 
 
 def carry_memory_link(s, d, bk):
@@ -141,8 +141,8 @@ def merge_dir(src, dst, bk, label):
             shutil.move(s, d)
             bk.moved(s, d)
             moved += e.endswith(".jsonl")
-    if not os.listdir(src):
-        os.rmdir(src)
+    if not os.listdir(src):  # emptied: into the backup, so Restore brings it back even if it was empty to begin with
+        bk.stash(src)
     return moved
 
 

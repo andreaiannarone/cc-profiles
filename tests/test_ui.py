@@ -619,7 +619,9 @@ def test_undo_in_the_result_of_an_operation(page_on_sandbox):
     page.click("#msave")
     page.wait_for_selector(".toast.act button:has-text('Undo')")
     assert "A line to undo." in page.evaluate(read)
-    page.click(".toast.act button:has-text('Undo')")
+    assert page.get_attribute(".toast.act button:has-text('Undo')", "aria-keyshortcuts") == "U"
+    page.evaluate("document.activeElement.blur()")  # out of the editor: U is a shortcut, not a letter
+    page.keyboard.press("u")
     page.wait_for_function("() => [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Restored'))")
     assert page.evaluate(read) == saved
     page.wait_for_function("s => document.querySelector('#mtext')?.value === s", arg=saved)  # the editor shows the file again

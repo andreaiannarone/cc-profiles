@@ -9,7 +9,7 @@ Every operation that changes files creates a backup in `~/.cc-profiles/backups/<
 
 ## Undo right away
 
-The message after every change has an **Undo** button (its tooltip names the operation it undoes, the message's tooltip gives the backup's path), and a close button: it does the same as **Restore** on that backup in this tab, without looking for it. The message stays 7 seconds, and as long as the pointer or the keyboard focus is on it.
+The message after every change has an **Undo** button (its tooltip names the operation it undoes, the message's tooltip gives the backup's path), and a close button: it does the same as **Restore** on that backup in this tab, without looking for it. The message stays 7 seconds, and as long as the pointer or the keyboard focus is on it. While it is on screen, the `u` key does the same as **Undo**, wherever the focus is (but not while you type in a field).
 
 Only the last operation has Undo: the next change takes the previous message with Undo away, even when the pointer keeps it on screen, so you cannot undo an older operation by mistake. If something else was done in the meantime (in another tab, or by cc-profiles itself), Undo asks first, with the same warning as **Restore** about the newer operations not undone yet.
 
