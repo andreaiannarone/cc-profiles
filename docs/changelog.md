@@ -3,6 +3,15 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.8.8] - 2026-12-06
+
+**Added**
+- **Near the limit, the profile to go on in**: when a claude.ai account reaches the warning line on a plan limit, its card in the Profiles tab, the message at the bottom of the page and the Mac app's notification and menu name a profile signed in to another account that still has room, with its command and **Copy command**. Nothing switches by itself, and no login is copied between profiles.
+- About → cc-profiles settings: **Warn at** sets the warning line (75 to 95 %, 90 by default), and **Then go on in** picks the profile named: **Most left**, **Weekly reset first** (its weekly quota is used before it is lost) or **Profile order**. Kept in `config.json`, so the page and the Mac app agree.
+
+**Fixed**
+- An export started right after another one could report the previous export's results.
+
 ## [0.8.7] - 2026-12-05
 
 **Changed**
@@ -553,6 +562,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.8.8]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.4...v0.8.5
