@@ -100,6 +100,29 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     assert errors == []
 
 
+def test_new_profile_on_another_computer(page_on_sandbox):
+    """New profile → On another computer (SSH): the same dialog adds a remote machine, which shows
+    under Your profiles; Add remote machine there opens it already set to SSH."""
+    page, errors = page_on_sandbox
+    open_tab(page, "profiles")
+    page.click("button.primary[data-newprofile]")
+    page.wait_for_selector("#np-where")
+    assert page.evaluate("document.activeElement.id") == "np-label" and page.is_hidden("#np-remote")
+    page.click('[data-npwhere="remote"]')
+    assert page.evaluate("document.activeElement.id") == "r-label" and page.is_hidden("#np-local")
+    assert page.inner_text('.modal .foot [data-i="0"]') == "Add remote machine"
+    page.fill("#r-label", "Station")
+    assert page.input_value("#r-cmd") == "claude-station"
+    page.fill("#r-host", "me@station.local")
+    page.click('.modal .foot [data-i="0"]')
+    page.wait_for_selector('.prow:has([data-rcheck]) :text("claude-station-paste")')
+    page.click("#r-add")
+    page.wait_for_selector("#np-where")
+    assert page.is_hidden("#np-local") and page.evaluate("document.activeElement.id") == "r-label"
+    page.click(".modal [data-close]")
+    assert errors == []
+
+
 def test_new_profile_from_a_template_offers_sharing(page_on_sandbox):
     page, errors = page_on_sandbox
     page.evaluate('api("/api/templates/save", { profile: "default", name: "Base" })')
@@ -437,12 +460,12 @@ def test_github_account_per_profile(page_on_sandbox):
     page.wait_for_function("() => document.querySelector('[data-ghname=\"work\"]')?.value === 'Me At Work'")
     assert y - 150 < page.evaluate("window.scrollY") <= y  # in place (the save bar is gone), not back to the top
     # who the commits go out as, in plain sight, and a warning when it is not the account's address
-    now = page.inner_text('[data-ghrow="work"] .ghnow')
+    now = page.inner_text('[data-ghsub="work"] .ghnow')
     assert "Commits go out as Me At Work <me@work.example>" in now and "not me-personal" in now
     page.click('[data-ghuse="work"]')
     assert page.input_value('[data-ghemail="work"]') == "me-personal@users.noreply.github.com" and page.is_visible("#gh-bar")
     page.click("#gh-save")
-    page.wait_for_function("() => document.querySelector('[data-ghrow=\"work\"] .ghnow:not(.warn)')?.textContent.includes('✓ me-personal')")
+    page.wait_for_function("() => document.querySelector('[data-ghsub=\"work\"] .ghnow:not(.warn)')?.textContent.includes('✓ me-personal')")
     # another account: the sign-in command for the profile's own folder
     page.select_option('[data-ghacc="work"]', "+")
     page.wait_for_selector("#gh-cmd")

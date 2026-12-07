@@ -28,7 +28,7 @@ The code is one module per area. Each module imports only from the ones above it
 | `statusline.py` | the status line cc-profiles writes for a profile (a `sh` script reading Claude Code's JSON with `jq`), its presets and preview, applied to one profile or to all |
 | `hooks.py` | hooks of `settings.json` and `settings.local.json`: listed (plugin hooks read-only), a command hook added, edited (other keys kept) or moved, any hook deleted or copied to one profile or to all; a hook is named by its place and a fingerprint, so a changed file is never edited blindly |
 | `keybindings.py` | `keybindings.json`: listed, checked as Claude Code checks it, saved whole, removed, copied to one profile or to all |
-| `github.py` | a GitHub account per profile: GitHub CLI folders and their user, `GH_CONFIG_DIR` and the commit identity in the profile's `env`, and a folder of its own for each new profile |
+| `github.py` | a GitHub account per profile: GitHub CLI folders and their user, `GH_CONFIG_DIR`, the commit identity and the SSH key (`GIT_SSH_COMMAND`) in the profile's `env`, and a folder of its own for each new profile |
 | `health.py` | profile summaries, candidate folders, health checks |
 | `backups.py` | list, what a backup changed (steps and diffs, read-only), restore (journal replayed backwards), delete, prune, automatic cleanup (`backup_keep_days`, 90 days by default), kept backups |
 | `storage.py` | disk space of a profile by kind (conversations and what goes with them, caches, logs), and what has been untouched for some days moved into a backup |
@@ -47,6 +47,7 @@ The code is one module per area. Each module imports only from the ones above it
 | `linuxapp.py` | the Linux app: a marked desktop entry and icon in `~/.local/share`, kept up to date at every start; `cc-profiles open` then shows the page in a Chromium-based browser in app mode |
 | `terminal.py` | Continue in… (a conversation resumed in another profile, its project shared first if needed); Open in Terminal: a project's folder in a new terminal window with Claude Code in a profile, through a script that deletes itself. Terminal, iTerm or Ghostty on macOS; on Linux, in a graphical session, a fixed list of terminal programs found on the `PATH` (`LINUX_TERMINALS`) |
 | `launchers.py` | `~/.local/bin` scripts, legacy shell aliases, and the profile by folder line in the shell rc files |
+| `remotes.py` | remote machines: a `~/.local/bin` command that starts Claude Code on another computer through `ssh` (in tmux when it has it) and one that sends it images (`<command>-paste`, `scp`), the hosts of `~/.ssh/config`, Open in terminal and Check (`ssh -o BatchMode=yes`, outside the write lock) |
 | `newprofile.py` | copy or create, never copying credentials |
 | `transfer.py` | export and import of a profile as a `.zip` |
 | `autoexport.py` | automatic exports of every profile (daily or weekly, the last 3 of each kept) into iCloud Drive or `~/.cc-profiles/exports`, in a background thread; a profile whose folder is gone restored from its latest export |
@@ -133,6 +134,7 @@ Semantic HTML in `index.html`, CSS custom properties for both themes in `app.css
 | `settings.js` | Settings, status line, theme |
 | `about.js` | About, the update check, what's new, export, import and plugins, installing Claude Code |
 | `tools.js` | Search, Compare, Usage, Backups |
+| `remotes.js` | Remote machines, in the Profiles tab |
 | `main.js` | navigation, keyboard shortcuts, the delegated click handler, and the start of the page. Last |
 
 The token (`const TOKEN = "…"`) and the theme set before the first paint stay inline in `index.html`, with a nonce that changes at every response: the Content-Security-Policy runs only those and the files of `static/`, so markup injected by an escaping mistake cannot run.

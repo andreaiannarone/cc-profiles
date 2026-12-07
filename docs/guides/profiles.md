@@ -95,6 +95,38 @@ Deleting is refused:
 - for the source profile, because the others share from it;
 - while a session is open in the profile (a `claude` process is running in the profile, or one of its conversations was written in the last 2 minutes), because a running Claude Code would keep writing into a folder that is gone.
 
+## Remote machines
+
+A remote machine is Claude Code on another computer, such as a desktop at the office or a server, used from this one through `ssh` as if you were sitting there: it reads and writes that computer's files, runs its commands and uses its own sign-in to Claude.
+
+Add one with **New profile** → **On another computer (SSH)**, or with **Add remote machine…** in the Profiles tab, under your profiles. It asks for:
+
+- **Name**, e.g. Station.
+- **Host**: a `Host` of `~/.ssh/config` (the menu lists them) or `user@host`.
+- **Command**, `claude-station` by default: the command it adds to `~/.local/bin`.
+
+Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it.
+
+When the connection fails, the command says so in words after ssh's own message: a computer that is off or out of reach fails after 10 seconds with *Could not reach <host>*, pointing to **Check**; *Claude Code was not found* when it signed in but `claude` is not there. Questions ssh asks in a terminal (a password, a passphrase, *continue connecting (yes/no)?* the first time) are asked as usual: answer them there.
+
+Images pasted into the terminal (Ctrl+V) do not reach the other computer: Claude Code there reads that computer's clipboard. A second command, **`claude-station-paste`**, sends them:
+
+- with no argument, it takes the image you copied (a screenshot with Ctrl+Shift+Cmd+4, for example; it uses `pngpaste` when installed, else macOS itself, `wl-paste` or `xclip` on Linux);
+- with files, `claude-station-paste ~/Desktop/shot.png other.jpg`, it takes those.
+
+It copies them with `scp` to `~/.cache/cc-profiles-images` on the other computer (a folder only you can read, emptied of files older than a week), prints their paths there and puts them in the clipboard: paste them into Claude Code (⌘V) and ask about them.
+
+**Check** signs in without asking anything (`ssh -o BatchMode=yes`) and says whether the computer answered, and whether `claude` and `tmux` are installed there.
+
+What it needs:
+
+- `ssh <host>` must sign in without a password: a key copied there (`ssh-copy-id <host>`), in the SSH agent if it has a passphrase (`ssh-add --apple-use-keychain <key>` on a Mac).
+- Claude Code installed on that computer, and signed in there once: run the command and type `/login`. cc-profiles never copies your sign-in, projects or settings to it.
+
+What changes compared with a profile on this computer: pasted images and notifications stay on the other computer, and its projects and memories are not listed here; to manage them, install cc-profiles there too and open it through a tunnel, `ssh -L 4778:127.0.0.1:4777 <host>`, then http://127.0.0.1:4778.
+
+**Remove…** moves the command to the backup; nothing changes on the other computer.
+
 ## Share items
 
 Under **Sharing**, each secondary profile has a switch per item:
@@ -151,6 +183,7 @@ Under the table, **Accounts** lists every GitHub account signed in on this compu
 - **Remove…** takes an account off every folder (they go to the backup first). An account a profile uses cannot be removed until you pick another one there. Its token stays in the system keychain: the confirmation gives the `gh auth logout --hostname github.com --user <name>` command to delete it too. An account whose token is written in `hosts.yml` is marked *token in hosts.yml*: sign it out in a terminal.
 
 - **Commits by**: the name and email of the commits made in the profile (`GIT_AUTHOR_*` and `GIT_COMMITTER_*` in its `env`). Every profile has them: left empty, cc-profiles fills them in from its GitHub account, with the name of its public profile (or the user name) and its `<id>+<user>@users.noreply.github.com` address, which GitHub links to the account; the id comes from GitHub's public API, without a token. Without a connection it uses your git config, or `<user>@users.noreply.github.com`; without an account, your git config. A profile that has none gets them when cc-profiles starts, and an identity taken from the account follows it when you pick another account; one you wrote yourself stays. Under the fields, **Commits go out as** shows the name and email saved now, with a ✓ when the email is the account's address. When it is not, the row says so (*not &lt;account&gt;*, and whose address it is) with a button, **Use &lt;account&gt;'s**, that puts the account's name and address in the fields: an identity changed by mistake shows up there, not later in the history of your projects.
+- **SSH key**: the key `git` uses with SSH remotes (`git@github.com:…`), which ignore the GitHub account above. The menu lists the keys in `~/.ssh` (a file with a `.pub` next to it, with the comment of the `.pub`); picking one sets `GIT_SSH_COMMAND` in the profile's `env` to `ssh -i <key> -o IdentitiesOnly=yes`, so ssh offers that key alone and GitHub cannot sign you in as the account of another key in the agent. **default keys** removes it. A `GIT_SSH_COMMAND` you wrote yourself shows as **own command** and stays until you pick something else; a key deleted afterwards is marked *missing*. A key with a passphrase must be in the SSH agent (`ssh-add --apple-use-keychain <key>` on a Mac), because Claude Code cannot type the passphrase. cc-profiles reads only the names of the keys and their `.pub` files, never a private key, and copies no key.
 
 A profile whose `settings.json` is shared with the source profile also shares its GitHub account, so it has no folder. An account whose token is written in `hosts.yml` (`gh auth login --insecure-storage`) is not offered to the other profiles, because its token is not in the keychain; a folder copied from it asks for a sign-in.
 

@@ -63,9 +63,77 @@ def skills_note(prof):
     return f"shared with {', '.join(users)}" if users else ""
 
 
+# ---------------------------------------------------------------------------
+# Skills on and off, per profile
+# ---------------------------------------------------------------------------
+# Claude Code's skillOverrides setting (SKILLS_SCHEMA_VERSION): skill name -> how it is offered.
+# "on" (the same as absent), "name-only" (listed without its description), "user-invocable-only"
+# (hidden from the model, /name still works), "off" (hidden from both). It lives in the profile's
+# settings files, not in the skill's folder, so a skill shared by two profiles can be on in one and
+# off in the other. The key is the skill's name: its frontmatter name, else its folder's.
+SKILLS_SCHEMA_VERSION = "2.1.337"
+SKILL_STATES = ("on", "name-only", "user-invocable-only", "off")
+OVERRIDES = "skillOverrides"
+
+
+def skill_overrides(prof):
+    """{skill name: (state, file)}: settings.local.json wins over settings.json."""
+    out = {}
+    for which, (data, _) in settings_pair(prof).items():  # in this order: local last, so it wins
+        so = data.get(OVERRIDES)
+        if isinstance(so, dict):
+            out.update({k: (v, which) for k, v in so.items() if v in SKILL_STATES})
+    return out
+
+
+def skill_key(prof, name):
+    """The name Claude Code knows a skill folder by: its frontmatter name, else the folder's."""
+    md = os.path.join(skill_dir(prof, name), "SKILL.md")
+    with open(md, errors="replace") as f:
+        return parse_memory(f.read(4000)).get("name") or name
+
+
+def op_skill_state(pid, name, state):
+    """On, off, or one of the two in between, for one skill in one profile (skillOverrides)."""
+    prof = profile(pid)
+    if state not in SKILL_STATES:
+        raise ApiError(f"Unknown state: {state}. Use one of {', '.join(SKILL_STATES)}")
+    key = skill_key(prof, name)
+    files = settings_pair(prof, writing=True)
+    holders = [w for w, (d, _) in files.items() if isinstance(d.get(OVERRIDES), dict) and key in d[OVERRIDES]]
+    if state == "on":
+        targets = holders  # absent means on: the key goes
+    else:
+        targets = [w for w in holders if files[w][0][OVERRIDES][key] != state] if holders else ["settings"]
+    if not targets:
+        return {"message": f"{key} is already {skill_words(key, state)} in {prof['label']}."}
+    bk = Backup("skill-state", f"Skill {key} {skill_words(key, state)} ({prof['label']})")
+    for w in targets:
+        data = files[w][0]
+        so = dict(data.get(OVERRIDES) if isinstance(data.get(OVERRIDES), dict) else {})
+        if state == "on":
+            so.pop(key, None)
+        else:
+            so[key] = state
+        if so:
+            data[OVERRIDES] = so
+        else:
+            data.pop(OVERRIDES, None)
+        save_settings_file(prof, w, data, bk)
+        bk.note(f"{OVERRIDES}.{key} = {state} in {os.path.basename(settings_files(prof)[w])}")
+    msg = f"{key} is {skill_words(key, state)} in {prof['label']}{shared_note(settings_files(prof)['settings'])}."
+    return {"message": msg + session_hint(prof), "backup": bk.close()}
+
+
+def skill_words(key, state):
+    return {"on": "on", "name-only": "on, listed by name only", "off": "off",
+            "user-invocable-only": f"only used when you type /{key}"}[state]
+
+
 def list_skills(pid):
     prof = profile(pid)
     root = os.path.join(prof["dir_abs"], "skills")
+    overrides = skill_overrides(prof)
     items = []
     for n in names_in(root, dirs=True):
         md = os.path.join(root, n, "SKILL.md")
@@ -73,8 +141,10 @@ def list_skills(pid):
             continue
         meta = parse_memory(open(md, errors="replace").read(4000))
         files = sum(len(fs) for _, _, fs in os.walk(os.path.join(root, n))) - 1
-        items.append({"name": n, "title": meta.get("name") or n, "description": meta.get("description", ""),
-                      "files": files, "linked": os.path.islink(os.path.join(root, n))})
+        key = meta.get("name") or n
+        state = overrides.get(key, ("on", None))
+        items.append({"name": n, "title": key, "description": meta.get("description", ""),
+                      "files": files, "linked": os.path.islink(os.path.join(root, n)), "state": state[0]})
     return {"skills": items, "dir": pretty(root), "shared": skills_note(prof)}
 
 

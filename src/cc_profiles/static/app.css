@@ -155,11 +155,24 @@ textarea.rawtext { width: min(760px, 80vw); min-height: 420px; font-family: var(
 .plug-row .reach { color: var(--warn); }
 .mlist { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .ghtable td { vertical-align: middle; }
+/* profile rows: cells start at the top, so the menus line up with the commit fields (the note under
+   those makes the row taller); text cells move down by half the difference to sit on the fields' middle */
+.ghtable tr[data-ghrow] td, .ghtable tr[data-ghsub] td { vertical-align: top; }
+.ghtable tr[data-ghrow] td:not([rowspan]) { border-bottom: 0; padding-bottom: 0; }  /* the note row continues them */
+.ghtable tr[data-ghsub] td { padding-top: 0; }
+.ghtable tr[data-ghrow] td:first-child, .ghtable tr[data-ghrow] td.path { padding-top: 17px; }
+.ghtable tr[data-ghrow] td.path { white-space: nowrap; word-break: normal; }  /* one line per path; scrolls when narrow */
+.ghtable tr[data-ghrow] td.path .hint { display: block; }
+.ghtable { overflow-x: auto; }
 .ghtable tr.changed td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.ghtable tr.changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.ghtable tr[data-ghrow].changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .ghid { display: flex; gap: 6px; }
-.ghid input { min-width: 0; flex: 1; }
+.ghid { min-width: 300px; }
+.ghtable tr[data-ghrow] td.ghcommits { width: 100%; }  /* the other columns fit their content, this one takes the rest */
+.ghid input { min-width: 0; flex: 1; width: 0; }  /* the fields take the room left, not their own size */
 .ghnow { margin-top: 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }  /* who the commits go out as now */
+/* all is well: one line, cut with … (the whole text in its tooltip); width 0 keeps it from widening the column */
+.ghnow.ok { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 0; min-width: 100%; }
 .ghnow b { color: var(--text); font-weight: 600; }
 .ghnow.warn { color: var(--text); } .ghnow .btn { margin-left: 4px; }
 .cmdrow { display: flex; gap: 8px; align-items: center; }
@@ -608,3 +621,6 @@ tr.cmdgroup td { background: var(--panel-2); padding-top: 10px; padding-bottom: 
 td.cmdname { white-space: nowrap; }
 td.cmdname .hint { white-space: normal; }
 .warn-note { color: var(--warn); }
+/* Skills: how the open skill is offered in this profile */
+.skstate { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.skstate label { font-weight: 550; }

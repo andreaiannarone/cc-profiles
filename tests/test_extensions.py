@@ -4,6 +4,7 @@ Like every end-to-end test here, they run against a real server on a fake home a
 usually end by restoring every backup and comparing the fake home with how it started.
 """
 import json
+import os
 import shutil
 
 from conftest import san
@@ -50,6 +51,45 @@ def test_skill_copy_refused_when_skills_are_shared(home, app_factory):
     assert "shared with Work" in app.get("/api/skills?profile=default")["shared"]
     assert "share their skills" in app.post_error("/api/skills/copy", {"profile": "default", "name": "review",
                                                                         "to": "work"})
+
+
+def test_a_skill_is_turned_off_in_one_profile_only(home, app_factory):
+    """skillOverrides: the skill's own name as the key, in the profile's settings files; a skill shared
+    by two profiles stays on in the other."""
+    basic_home(home)
+    home.write(".claude/skills/rev-folder/SKILL.md", "---\nname: review\ndescription: Review a diff\n---\n")
+    home.write(".claude/skills/deploy/SKILL.md", "---\ndescription: Deploy\n---\n")  # no name: the folder's
+    home.json(".claude-work/settings.local.json", {"skillOverrides": {"review": "name-only"}})
+    shutil.rmtree(home.path(".claude-work/skills"), ignore_errors=True)
+    os.symlink("../.claude/skills", home.path(".claude-work/skills"))  # Work shares Default's skills
+    before = home.snapshot()
+    app = app_factory()
+
+    state = lambda pid: {k["title"]: k["state"] for k in app.get(f"/api/skills?profile={pid}")["skills"]}
+    assert state("default") == {"deploy": "on", "review": "on"}
+    assert state("work") == {"deploy": "on", "review": "name-only"}  # the same folder, its own choice
+
+    r = app.post("/api/skills/state", {"profile": "default", "name": "rev-folder", "state": "off"})
+    assert r["message"].startswith("review is off in Default") and r["backup"]
+    assert json.loads(home.path(".claude/settings.json").read_text())["skillOverrides"] == {"review": "off"}
+    assert state("default")["review"] == "off" and state("work")["review"] == "name-only"
+    app.post("/api/skills/state", {"profile": "default", "name": "deploy", "state": "user-invocable-only"})
+    assert json.loads(home.path(".claude/settings.json").read_text())["skillOverrides"] == {
+        "review": "off", "deploy": "user-invocable-only"}
+    assert "already off" in app.post("/api/skills/state", {"profile": "default", "name": "rev-folder", "state": "off"})["message"]
+
+    # where the choice already is, it is changed there; "on" takes the key away
+    app.post("/api/skills/state", {"profile": "work", "name": "rev-folder", "state": "off"})
+    assert json.loads(home.path(".claude-work/settings.local.json").read_text())["skillOverrides"] == {"review": "off"}
+    app.post("/api/skills/state", {"profile": "work", "name": "rev-folder", "state": "on"})
+    assert "skillOverrides" not in json.loads(home.path(".claude-work/settings.local.json").read_text())
+    assert state("work")["review"] == "on"
+
+    assert "Unknown state" in app.post_error("/api/skills/state", {"profile": "default", "name": "deploy", "state": "maybe"})
+    assert app.request("/api/skills/state", {"profile": "default", "name": "../x", "state": "off"})[0] == 400
+
+    app.restore_all()
+    assert home.snapshot() == before
 
 
 def test_mcp_servers_are_managed_and_undoable(home, app_factory):
@@ -413,6 +453,54 @@ def test_github_table_is_saved_in_one_backup(home, app_factory):
     assert len(app.get("/api/backups")) == 1
     assert app.post("/api/github/save", {"changes": [{"profile": "work", "user": "me-at-work"}]})["message"] == "Nothing changed."
 
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_each_profile_picks_its_ssh_key(home, app_factory):
+    basic_home(home)
+    home.write(".ssh/id_ed25519", "PRIVATE personal\n")
+    home.write(".ssh/id_ed25519.pub", "ssh-ed25519 AAAA me@home\n")
+    home.write(".ssh/id work", "PRIVATE work\n")  # a space in the name: quoted in the command
+    home.write(".ssh/id work.pub", "ssh-ed25519 BBBB me@work.example\n")
+    home.write(".ssh/known_hosts", "github.com ssh-ed25519 CCCC\n")  # not a key: no .pub
+    home.json(".claude-work/settings.json", {"env": {"KEEP": "1"}})
+    home.json(".claude/settings.json", {"env": {"GIT_SSH_COMMAND": "ssh -F ~/.ssh/other_config"}})
+    before = home.snapshot()
+    app = app_factory()
+
+    g = app.get("/api/github")
+    assert g["ssh_keys"] == [{"path": "~/.ssh/id work", "comment": "me@work.example"},
+                             {"path": "~/.ssh/id_ed25519", "comment": "me@home"}]
+    work = next(p for p in g["profiles"] if p["id"] == "work")
+    assert (work["ssh"], work["ssh_custom"]) == ("", "")
+
+    # only a key listed in ~/.ssh, and nothing is written when one is refused
+    assert "Not an SSH key" in app.post_error("/api/github/save", {"changes": [{"profile": "work", "ssh": "/etc/passwd"}]})
+    r = app.post("/api/github/save", {"changes": [{"profile": "work", "ssh": "~/.ssh/id work"}]})
+    assert r["message"].startswith("Git over SSH in Work uses ~/.ssh/id work.")
+    env = json.loads(home.path(".claude-work/settings.json").read_text())["env"]
+    assert env["GIT_SSH_COMMAND"] == f"ssh -i '{home.path('.ssh/id work')}' -o IdentitiesOnly=yes" and env["KEEP"] == "1"
+    import shlex
+    assert shlex.split(env["GIT_SSH_COMMAND"])[2] == str(home.path(".ssh/id work"))
+    work = next(p for p in app.get("/api/github")["profiles"] if p["id"] == "work")
+    assert (work["ssh"], work["ssh_missing"]) == ("~/.ssh/id work", False)
+    assert app.post("/api/github/save", {"changes": [{"profile": "work", "ssh": "~/.ssh/id work"}]})["message"] == "Nothing changed."
+    assert "PRIVATE" not in json.dumps(app.get("/api/github"))  # a private key is never read
+
+    # a key deleted afterwards is shown as missing
+    home.path(".ssh/id work").unlink()
+    work = next(p for p in app.get("/api/github")["profiles"] if p["id"] == "work")
+    assert (work["ssh"], work["ssh_missing"]) == ("~/.ssh/id work", True)
+
+    # a command written by hand is shown as it is, and "default keys" removes it
+    default = next(p for p in app.get("/api/github")["profiles"] if p["id"] == "default")
+    assert (default["ssh"], default["ssh_custom"]) == ("", "ssh -F ~/.ssh/other_config")
+    app.post("/api/github/save", {"changes": [{"profile": "default", "ssh": ""}]})
+    assert "env" not in json.loads(home.path(".claude/settings.json").read_text())
+    assert app.post("/api/github/save", {"changes": [{"profile": "default", "ssh": ""}]})["message"] == "Nothing changed."
+
+    home.write(".ssh/id work", "PRIVATE work\n")
     app.restore_all()
     assert home.snapshot() == before
 

@@ -7,9 +7,9 @@
 // keeps its scroll position, as in Settings.
 async function loadSharing() {
   if (!S.sharing) renderSharing();
-  const [sharing, shell, github, accounts] = await Promise.all([api("/api/sharing"), api("/api/shell").catch(() => null),
-    api("/api/github").catch(() => null), api("/api/accounts").catch(() => null)]);
-  S.sharing = sharing; S.shell = shell; S.github = github; S.accounts = accounts;
+  const [sharing, shell, github, accounts, remotes] = await Promise.all([api("/api/sharing"), api("/api/shell").catch(() => null),
+    api("/api/github").catch(() => null), api("/api/accounts").catch(() => null), api("/api/remotes").catch(() => null)]);
+  S.sharing = sharing; S.shell = shell; S.github = github; S.accounts = accounts; S.remotes = remotes;
   const y = window.scrollY;
   renderSharing();
   window.scrollTo(0, y);
@@ -212,6 +212,7 @@ function renderSharing() {
         <div class="m"><code>${esc(p.command)}</code> · <code>${esc(p.dir)}</code> · ${plural(p.conv, "conversation", "conversations")} · ${plural(p.projects, "project", "projects")} · ${plural(p.memories, "memory", "memories")}</div></div>
       <div class="acts">${p.missing ? (p.restore_from ? `<button class="btn small primary" data-prestore="${p.id}">Restore from export…</button>` : "") : `<button class="btn small" data-pext="${p.id}" data-ext="skills">Skills</button><button class="btn small" data-pext="${p.id}" data-ext="mcp">MCP</button><button class="btn small" data-pexport="${p.id}">Export…</button>`}<button class="btn small" data-pedit="${p.id}">Edit</button>
         ${p.primary ? "" : `<button class="btn small danger" data-pdel="${p.id}">Delete</button>`}</div></div>`).join("")}</div>
+    ${remotesHtml()}
     <div class="section-title">Sharing</div>
     <div class="health">${S.sharing.map(p => `<div class="hcard"><h2>${esc(p.label)} <span class="hint" style="font-weight:400">shares from ${esc(p.source)}</span></h2>
       <div class="share"><div class="txt"><b>Everything</b><div>Skills, agents, commands, plugins, CLAUDE.md and every project, conversations included: only the account stays different</div></div>
@@ -226,6 +227,7 @@ function renderSharing() {
   $("#ptemplates").onclick = manageTemplates;
   wireByFolder();
   wireGithub();
+  wireRemotes();
   document.querySelectorAll("[data-pall]").forEach(b => b.onclick = () => shareEverything(b.dataset.pall));
   document.querySelectorAll("[data-share]").forEach(cb => cb.onchange = async () => {
     const p = S.sharing.find(x => x.id === cb.dataset.prof), it = p.items.find(x => x.item === cb.dataset.share);
@@ -290,8 +292,10 @@ async function shareEverything(pid) {
 // Every profile has its own GitHub CLI folder; the menu picks which signed-in account is active there.
 // The table is a draft, as in Settings: changes are marked and saved together with Save changes.
 S.ghDraft = {};
-const ghVal = (p, k) => (S.ghDraft[p.id] && k in S.ghDraft[p.id]) ? S.ghDraft[p.id][k] : (p[k] || "");
-const ghChanged = p => ["user", "name", "email"].some(k => ghVal(p, k) !== (p[k] || ""));
+// The saved value of a field; a GIT_SSH_COMMAND written by hand is "=custom" in the SSH key menu.
+const ghBase = (p, k) => k === "ssh" && p.ssh_custom ? "=custom" : (p[k] || "");
+const ghVal = (p, k) => (S.ghDraft[p.id] && k in S.ghDraft[p.id]) ? S.ghDraft[p.id][k] : ghBase(p, k);
+const ghChanged = p => ["user", "name", "email", "ssh"].some(k => ghVal(p, k) !== ghBase(p, k));
 function githubHtml() {
   const g = S.github;
   if (!g) return "";
@@ -308,17 +312,31 @@ function githubHtml() {
       <div class="hint ghrenamed"><span class="badge b-warn">renamed</span> Now <b>${esc(p.renamed)}</b> on GitHub: the name ${esc(p.user)} may be someone else's.
         <button class="btn small" data-ghrelogin="${p.id}">Sign in again…</button></div>` : ""}`;
   };
-  const rows = g.profiles.map(p => `<tr data-ghrow="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td>${esc(p.label)}</td><td>${account(p)}</td>
-      <td class="path"><code>${esc(p.dir)}</code>${p.default ? ` <span class="hint">(also your terminal)</span>` : ""}</td>
-      <td><div class="ghid"><input class="text" data-ghname="${p.id}" value="${esc(ghVal(p, "name"))}" placeholder="${esc(p.suggest?.name || "Name (required)")}" aria-label="Commit name in ${esc(p.label)}">
+  const sshKey = p => {
+    const cur = ghVal(p, "ssh"), keys = g.ssh_keys || [];
+    const listed = keys.some(k => k.path === p.ssh);
+    return `<select data-ghssh="${p.id}" aria-label="SSH key of ${esc(p.label)}">
+      <option value="" ${cur === "" ? "selected" : ""}>default keys</option>
+      ${p.ssh_custom ? `<option value="=custom" ${cur === "=custom" ? "selected" : ""}>own command</option>` : ""}
+      ${p.ssh && !listed ? `<option value="${esc(p.ssh)}" ${cur === p.ssh ? "selected" : ""}>${esc(p.ssh)}</option>` : ""}
+      ${keys.map(k => `<option value="${esc(k.path)}" ${k.path === cur ? "selected" : ""}>${esc(k.path.split("/").pop())}${k.comment ? ` (${esc(k.comment)})` : ""}</option>`).join("")}
+      </select>${p.ssh_missing ? `<div class="hint" data-ghsshnote="${p.id}" ${cur === p.ssh ? "" : "hidden"}><span class="badge b-warn">missing</span> ${esc(p.ssh)} is not there any more: pick another key.</div>`
+      : p.ssh_custom ? `<div class="hint" data-ghsshnote="${p.id}" ${cur === "=custom" ? "" : "hidden"}><code>${esc(p.ssh_custom)}</code></div>` : ""}`;
+  };
+  // two rows per profile: the fields, then the note on who the commits go out as, under the commit
+  // fields and the SSH key together (the first three cells span both)
+  const rows = g.profiles.map(p => `<tr data-ghrow="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td rowspan="2">${esc(p.label)}</td><td rowspan="2">${account(p)}</td>
+      <td class="path" rowspan="2"><code>${esc(p.dir)}</code>${p.default ? ` <span class="hint">(also your terminal)</span>` : ""}</td>
+      <td class="ghcommits"><div class="ghid"><input class="text" data-ghname="${p.id}" value="${esc(ghVal(p, "name"))}" placeholder="${esc(p.suggest?.name || "Name (required)")}" aria-label="Commit name in ${esc(p.label)}">
         <input class="text" data-ghemail="${p.id}" value="${esc(ghVal(p, "email"))}" placeholder="${esc(p.suggest?.email || "Email (required)")}" aria-label="Commit email in ${esc(p.label)}"></div>
-        ${ghIdentityHtml(p)}</td></tr>`).join("");
+        </td><td>${sshKey(p)}</td></tr>
+      <tr data-ghsub="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td colspan="2">${ghIdentityHtml(p)}</td></tr>`).join("");
   return `<h2 class="section-title">GitHub</h2>
-    <div class="ext-head" style="margin-top:0"><span class="hint">Each profile has its own GitHub CLI folder: <code>gh</code> and <code>git push</code> in its Claude Code sessions use the account picked here, and its commits carry the name and email written here. Left empty, they are filled in from its account: the name of its GitHub profile and its <code>…@users.noreply.github.com</code> address, which GitHub links to the account. Tokens stay in the system keychain.</span></div>
+    <div class="ext-head" style="margin-top:0"><span class="hint">Each profile has its own GitHub CLI folder: <code>gh</code> and <code>git push</code> in its Claude Code sessions use the account picked here, and its commits carry the name and email written here. Left empty, they are filled in from its account: the name of its GitHub profile and its <code>…@users.noreply.github.com</code> address, which GitHub links to the account. Tokens stay in the system keychain. <b>SSH key</b> is the key in <code>${esc(g.ssh_dir)}</code> that <code>git</code> uses for <code>git@…</code> remotes (<code>GIT_SSH_COMMAND</code>); a key with a passphrase must be in the SSH agent, since Claude Code cannot type it.</span></div>
     ${g.gh ? "" : `<div class="notice"><div class="txt"><b>The GitHub CLI is not installed</b><span>Install it with <code>brew install gh</code>, then sign in with <code>gh auth login</code>.</span></div></div>`}
     ${g.git_uses_gh === false ? `<div class="notice"><div class="txt"><b>git push ignores the profile's account</b><span>git does not ask <code>gh</code> for GitHub passwords. Run <code>gh auth setup-git</code> once in a terminal.</span></div>
       <button class="btn small" data-copy="gh auth setup-git">Copy command</button></div>` : ""}
-    <div class="table ghtable"><table><thead><tr><th>Profile</th><th>GitHub account</th><th>Folder</th><th>Commits by</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table ghtable"><table><thead><tr><th>Profile</th><th>GitHub account</th><th>Folder</th><th>Commits by</th><th>SSH key</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="savebar" id="gh-bar" hidden><span id="gh-count"></span><span class="grow"></span><button class="btn" id="gh-cancel">Cancel</button><button class="btn primary" id="gh-save">Save changes</button></div>
     ${githubAccountsHtml()}`;
 }
@@ -329,7 +347,7 @@ function ghIdentityHtml(p) {
   const who = `<b>${esc(p.name)}</b> &lt;${esc(p.email)}&gt;`;
   const owner = (/^(?:\d+\+)?([^@+]+)@users\.noreply\.github\.com$/i.exec(p.email) || [])[1];
   if (!p.user || !p.suggest || p.email.toLowerCase() === p.suggest.email.toLowerCase())
-    return `<div class="ghnow">Commits go out as ${who}${p.user && p.suggest ? ` <span class="okmark">✓ ${esc(p.user)}</span>` : ""}</div>`;
+    return `<div class="ghnow ok" title="Commits go out as ${esc(p.name)} <${esc(p.email)}>">Commits go out as ${who}${p.user && p.suggest ? ` <span class="okmark">✓ ${esc(p.user)}</span>` : ""}</div>`;
   const whose = owner ? `the address of <b>${esc(owner)}</b>, not of ${esc(p.user)}` : `not the address of ${esc(p.user)}, its account`;
   return `<div class="ghnow warn"><span class="badge b-warn">not ${esc(p.user)}</span> Commits go out as ${who}: ${whose}.
     <button class="btn small" data-ghuse="${p.id}">Use ${esc(p.user)}'s</button></div>`;
@@ -337,7 +355,7 @@ function ghIdentityHtml(p) {
 function ghMark() {
   const g = S.github; if (!g) return;
   const changed = g.profiles.filter(ghChanged);
-  document.querySelectorAll("[data-ghrow]").forEach(r => r.classList.toggle("changed", changed.some(p => p.id === r.dataset.ghrow)));
+  document.querySelectorAll("[data-ghrow], [data-ghsub]").forEach(r => r.classList.toggle("changed", changed.some(p => p.id === (r.dataset.ghrow || r.dataset.ghsub))));
   const bar = $("#gh-bar"); if (!bar) return;
   bar.hidden = !changed.length;
   $("#gh-count").textContent = plural(changed.length, "profile changed", "profiles changed");
@@ -411,6 +429,11 @@ function wireGithub() {
     $(`[data-ghname="${p.id}"]`).value = p.suggest.name; $(`[data-ghemail="${p.id}"]`).value = p.suggest.email;
     draft(p.id, "name", p.suggest.name); draft(p.id, "email", p.suggest.email);
   });
+  document.querySelectorAll("[data-ghssh]").forEach(sel => sel.onchange = () => {
+    const p = prof(sel.dataset.ghssh), note = $(`[data-ghsshnote="${p.id}"]`);
+    draft(p.id, "ssh", sel.value);
+    if (note) note.hidden = sel.value !== ghBase(p, "ssh");  // the note is about the saved key
+  });
   document.querySelectorAll("[data-ghname]").forEach(i => i.oninput = () => draft(i.dataset.ghname, "name", i.value.trim()));
   document.querySelectorAll("[data-ghemail]").forEach(i => i.oninput = () => draft(i.dataset.ghemail, "email", i.value.trim()));
   document.querySelectorAll("[data-ghname], [data-ghemail]").forEach(i => i.onkeydown = e => { if (e.key === "Enter" && !$("#gh-bar").hidden) $("#gh-save").click(); });
@@ -420,6 +443,7 @@ function wireGithub() {
       const c = { profile: p.id };
       if (ghVal(p, "user") !== (p.user || "")) c.user = ghVal(p, "user");
       if (ghVal(p, "name") !== (p.name || "") || ghVal(p, "email") !== (p.email || "")) { c.name = ghVal(p, "name"); c.email = ghVal(p, "email"); }
+      if (ghVal(p, "ssh") !== ghBase(p, "ssh")) c.ssh = ghVal(p, "ssh");
       return c;
     });
     try { await run(() => api("/api/github/save", { changes })); } catch { return; }
@@ -482,14 +506,21 @@ function wireByFolder() {
   $("#bf-go").onclick = go;
   $("#bf-path").onkeydown = e => { if (e.key === "Enter") go(); };
 }
-async function newProfile() {
-  let tpl = [], gh = null;
+// mode "remote": the same dialog, set to a remote machine (Profiles → Remote machines → Add)
+async function newProfile(mode = "local") {
+  let tpl = [], gh = null, rm = S.remotes;
   try { tpl = (await api("/api/templates")).templates; } catch {}
   try { gh = await api("/api/github"); } catch {}
+  try { rm = await api("/api/remotes"); } catch {}
+  const LOCAL_SUB = "Creates the folder <code>~/.claude-&lt;id&gt;</code> and a <code>claude-&lt;id&gt;</code> command in <code>~/.local/bin</code> that starts Claude Code in it.";
   const opts = S.profiles.map(p => `<label><input type="radio" name="base" value="${p.id}" ${p.id === S.profiles[0].id ? "checked" : ""}> Copy of ${esc(p.label)} <span class="hint">(settings, MCP servers; you log in again)</span></label>`).join("")
     + tpl.map(t => `<label><input type="radio" name="base" value="template:${esc(t.name)}"> From template: ${esc(t.name)} <span class="hint">(${esc(t.items.join(", ") || "empty")})</span></label>`).join("");
-  const resP = modal({ title: "New profile", sub: "Creates the folder <code>~/.claude-&lt;id&gt;</code> and a <code>claude-&lt;id&gt;</code> command in <code>~/.local/bin</code> that starts Claude Code in it.",
-    body: `<div class="form">
+  const resP = modal({ title: "New profile", sub: `<span id="np-sub">${LOCAL_SUB}</span>`,
+    body: `<div class="seg" id="np-where" role="group" aria-label="Where Claude Code runs" style="margin-bottom:14px">
+        <button data-npwhere="local" aria-pressed="true" class="on">On this computer</button>
+        <button data-npwhere="remote" aria-pressed="false" ${rm ? "" : "disabled"}>On another computer (SSH)</button></div>
+      <div class="form" id="np-remote" hidden>${rm ? remoteFieldsHtml(rm) : ""}</div>
+      <div class="form" id="np-local">
       <label class="f">Name<input class="text" id="np-label" placeholder="e.g. Work"></label>
       <label class="f">Id (folder and command)<input class="text" id="np-id" placeholder="e.g. work"></label>
       <div class="hint" id="np-cmd"></div>
@@ -500,6 +531,20 @@ async function newProfile() {
       <div class="hint" id="np-tpl" hidden></div>
       ${gh?.gh ? `<div class="hint">It gets its own GitHub CLI folder, <code id="np-ghdir">~/.config/gh-&lt;id&gt;</code>, signed in as your current account until you pick another one in Profiles → GitHub.</div>` : ""}
     </div>`, actions: [{ label: "Create profile", kind: "primary", value: "ok" }] });
+  // On this computer, or on another one: the same dialog shows the fields of one or the other
+  let where = "local";
+  const setWhere = w => {
+    where = w;
+    document.querySelectorAll("[data-npwhere]").forEach(b => { b.classList.toggle("on", b.dataset.npwhere === w); b.setAttribute("aria-pressed", String(b.dataset.npwhere === w)); });
+    $("#np-local").hidden = w !== "local"; $("#np-remote").hidden = w !== "remote";
+    $("#np-sub").innerHTML = w === "local" ? LOCAL_SUB : remoteSub(rm);
+    $('.modal .foot [data-i="0"]').textContent = w === "local" ? "Create profile" : "Add remote machine";
+  };
+  document.querySelectorAll("[data-npwhere]").forEach(b => b.onclick = () => { setWhere(b.dataset.npwhere); $(w2field(where)).focus(); });
+  const w2field = w => w === "local" ? "#np-label" : "#r-label";
+  if (rm) wireRemoteFields();
+  if (mode === "remote" && rm) setWhere("remote");
+  $(w2field(where)).focus();  // modal() focused the first field, a hidden one when on this computer
   const L = $("#np-label"), I = $("#np-id"); let touched = false;
   const slug = v => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
   const upd = () => {
@@ -539,6 +584,7 @@ async function newProfile() {
   });
   const res = await resP;
   if (!res) return;
+  if (where === "remote") return submitRemote(res.el);
   const v = sel => $(sel, res.el);
   const base = v('input[name="base"]:checked').value;
   const body = { label: v("#np-label").value, id: v("#np-id").value,

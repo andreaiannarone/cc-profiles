@@ -57,6 +57,7 @@ You can also run it as a module: `python3 -m cc_profiles`.
 | `CC_PROFILES_AUTO_GITHUB` | `0`: at start, do not give the profiles their own GitHub CLI folder (the tests set it) |
 | `CC_PROFILES_UPDATE_CHECK` | `0`: never check PyPI on its own (the tests set it) |
 | `CC_PROFILES_GH_CHECK` | `0`: never ask `gh` whose account a signed-in GitHub user really is (the tests set it) |
+| `CC_PROFILES_SSH_BINARY` | the `ssh` program that **Check** runs for a remote machine, instead of the one on `PATH` (the tests point it to a fake `ssh`) |
 | `CC_PROFILES_GH_BINARY` | the `gh` program asked that question, instead of the one on `PATH` (the tests point it to a fake `gh`) |
 | `CC_PROFILES_EXPORT_DIR` | where the automatic exports go, instead of iCloud Drive or `~/.cc-profiles/exports` |
 | `CC_PROFILES_EXPORT_TICK` | **for tests**: seconds between two checks of whether an automatic export is due (900 by default) |
@@ -155,6 +156,10 @@ Linux. Like `mac_app`, for the desktop entry `~/.local/share/applications/cc-pro
 
 Optional; absent until the first start, which adds `/cc-profiles` to every profile. `false` (`cc-profiles install-command --off`) means cc-profiles never adds or updates it.
 
+### `remotes`
+
+Optional: the remote machines, `[{"id", "label", "host", "command"}]`. Each has two launchers in `~/.local/bin`, `command` and `command-paste`, marked like the profiles' ones. See [Remote machines](guides/profiles.md#remote-machines).
+
 ## Templates
 
 Profile templates are `.zip` files in `~/.cc-profiles/templates/<name>.zip`, in the export format without conversations, memories or credentials. See [Templates](guides/profiles.md#templates).
@@ -165,7 +170,8 @@ Profile templates are `.zip` files in `~/.cc-profiles/templates/<name>.zip`, in 
 |---|---|
 | profile folders and `~/.claude.json` | the operations you run |
 | `~/.local/bin/<command>` | creating, editing or deleting a profile (launcher scripts). Only files containing `# managed by cc-profiles` are ever rewritten or removed |
-| `~/.config/gh`, `~/.config/gh-<id>`, `~/.config/gh-accounts` | GitHub CLI folders. At start, each profile without one gets `~/.config/gh-<id>` (a copy of `config.yml` and of `hosts.yml` without any token line), and `GH_CONFIG_DIR` in the `env` of its `settings.json`; picking an account rewrites the `user:` line of its `hosts.yml`, removing an account its entry. At start, a profile without a commit identity gets the one of its account (`GIT_AUTHOR_*` and `GIT_COMMITTER_*` in its `env`). Tokens in the system keychain are never read or written. See [A GitHub account per profile](guides/profiles.md#a-github-account-per-profile) |
+| `~/.local/bin/<command>` and `<command>-paste` of a remote machine | its launchers (`remotes.py`), marked like the profiles' ones: `ssh -t -- <host>` and Claude Code there; images sent with `scp` to `~/.cache/cc-profiles-images` on that computer |
+| `~/.config/gh`, `~/.config/gh-<id>`, `~/.config/gh-accounts` | GitHub CLI folders. At start, each profile without one gets `~/.config/gh-<id>` (a copy of `config.yml` and of `hosts.yml` without any token line), and `GH_CONFIG_DIR` in the `env` of its `settings.json`; picking an account rewrites the `user:` line of its `hosts.yml`, removing an account its entry. At start, a profile without a commit identity gets the one of its account (`GIT_AUTHOR_*` and `GIT_COMMITTER_*` in its `env`). Picking an SSH key sets `GIT_SSH_COMMAND` in its `env`; `~/.ssh` is only listed, never written. Tokens in the system keychain are never read or written. See [A GitHub account per profile](guides/profiles.md#a-github-account-per-profile) |
 | `~/Applications/cc-profiles.app` | macOS, the [Mac app](mac-app.md): only an app marked as made by cc-profiles is ever rewritten or removed |
 | `~/.local/share/applications/cc-profiles.desktop` and its icon | Linux, the desktop entry (`linux_app`); only a file marked as made by cc-profiles is ever rewritten or removed |
 | `iCloud Drive/cc-profiles exports` (or `~/.cc-profiles/exports`) | the [automatic exports](guides/export-import.md#automatic-export); only files named `cc-profile-<id>-<date>.zip` are ever removed |

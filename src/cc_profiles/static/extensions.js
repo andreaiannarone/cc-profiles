@@ -64,6 +64,10 @@ function renderExt() {
   if (!data) { $("#main").innerHTML = `${head}<div class="empty">${LOADER} Loading ${{ skills: "skills", agents: "agents", commands: "commands" }[S.tab] || "MCP servers"}…</div>`; return; }
   return S.tab === "skills" ? renderSkills(head) : S.tab === "agents" ? renderAgents(head) : S.tab === "commands" ? renderCommands(head) : renderMcp(head);
 }
+// How a skill is offered in a profile (Claude Code's skillOverrides); NAME is the skill's name
+const SKILL_STATES = { on: "On: Claude uses it when it fits, and /NAME runs it", "name-only": "On, listed by name only (saves context)",
+  "user-invocable-only": "Only when you type /NAME", off: "Off: hidden from Claude and from /" };
+const SKILL_STATE_SHORT = { "name-only": "name only", "user-invocable-only": "/ only", off: "off" };
 function renderSkills(head) {
   const x = S.ext;
   const q = x.q.toLowerCase();
@@ -74,9 +78,12 @@ function renderSkills(head) {
       <input class="search" style="margin:0" placeholder="Filter skills…" value="${esc(x.q)}" id="extq" aria-label="Filter skills">
       <button class="btn primary" id="sknew">New skill…</button></div>
     <div class="cards skgrid">${skills.map(k => `<div class="mcard ${k.name === x.skill ? "on" : ""}" data-skill="${esc(k.name)}" tabindex="0" role="button">
-        <div class="t">${esc(k.title)}${k.linked ? ` <span class="badge b-none" title="A link to a folder elsewhere">linked</span>` : ""}${k.files ? ` <span class="badge b-none">${plural(k.files + 1, "file", "files")}</span>` : ""}</div>
+        <div class="t">${esc(k.title)}${k.state !== "on" ? ` <span class="badge ${k.state === "off" ? "b-warn" : "b-none"}">${esc(SKILL_STATE_SHORT[k.state])}</span>` : ""}${k.linked ? ` <span class="badge b-none" title="A link to a folder elsewhere">linked</span>` : ""}${k.files ? ` <span class="badge b-none">${plural(k.files + 1, "file", "files")}</span>` : ""}</div>
         <div class="d">${esc(k.description) || "No description"}</div></div>`).join("") || `<div class="empty">${x.skills.skills.length ? "No skills match the filter." : "No skills in this profile yet."}</div>`}</div>
-    ${cur ? `<div class="editor"><div class="hint" style="margin-bottom:6px"><code>${esc(x.skill)}/SKILL.md</code>${x.files.length ? ` · also in the folder: ${x.files.slice(0, 8).map(f => `<code>${esc(f)}</code>`).join(", ")}${x.files.length > 8 ? "…" : ""}` : ""}</div>
+    ${cur ? `<div class="editor"><div class="skstate"><label for="skstate">In ${esc(label(x.profile))}</label>
+        <select id="skstate">${Object.entries(SKILL_STATES).map(([v, l]) => `<option value="${v}" ${cur.state === v ? "selected" : ""}>${esc(l.replace("NAME", cur.title))}</option>`).join("")}</select>
+        <span class="hint">Saved in this profile's <code>settings.json</code> (<code>skillOverrides</code>): other profiles that share the skill keep their own choice.</span></div>
+      <div class="hint" style="margin-bottom:6px"><code>${esc(x.skill)}/SKILL.md</code>${x.files.length ? ` · also in the folder: ${x.files.slice(0, 8).map(f => `<code>${esc(f)}</code>`).join(", ")}${x.files.length > 8 ? "…" : ""}` : ""}</div>
       <textarea id="sktext" spellcheck="false" aria-label="SKILL.md">${esc(x.content)}</textarea>
       <div class="row"><span class="grow">Saving keeps a copy of the previous version.</span>
         <button class="btn danger" id="skdel">Delete</button><button class="btn" id="skcopy">Copy to…</button><button class="btn" id="skall">Copy to all…</button>
@@ -85,6 +92,10 @@ function renderSkills(head) {
   $("#extq").oninput = e => { x.q = e.target.value; const pos = e.target.selectionStart; renderExt(); const i = $("#extq"); i.focus(); i.setSelectionRange(pos, pos); };
   $("#sknew").onclick = newSkill;
   if (cur) {
+    $("#skstate").onchange = async e => {
+      try { await run(() => api("/api/skills/state", { profile: x.profile, name: x.skill, state: e.target.value })); } catch { e.target.value = cur.state; return; }
+      loadExt();
+    };
     $("#sksave").onclick = async () => { try { await run(() => api("/api/skills/save", { profile: x.profile, name: x.skill, content: $("#sktext").value })); x.content = $("#sktext").value; $("#skcancel").disabled = true; } catch {} };
     bindCancel($("#skcancel"), () => { $("#sktext").value = x.content; });
     $("#skdel").onclick = async () => {
