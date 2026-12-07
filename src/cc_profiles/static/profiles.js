@@ -7,9 +7,9 @@
 // keeps its scroll position, as in Settings.
 async function loadSharing() {
   if (!S.sharing) renderSharing();
-  const [sharing, shell, github, accounts] = await Promise.all([api("/api/sharing"), api("/api/shell").catch(() => null),
-    api("/api/github").catch(() => null), api("/api/accounts").catch(() => null)]);
-  S.sharing = sharing; S.shell = shell; S.github = github; S.accounts = accounts;
+  const [sharing, shell, github, accounts, remotes] = await Promise.all([api("/api/sharing"), api("/api/shell").catch(() => null),
+    api("/api/github").catch(() => null), api("/api/accounts").catch(() => null), api("/api/remotes").catch(() => null)]);
+  S.sharing = sharing; S.shell = shell; S.github = github; S.accounts = accounts; S.remotes = remotes;
   const y = window.scrollY;
   renderSharing();
   window.scrollTo(0, y);
@@ -212,6 +212,7 @@ function renderSharing() {
         <div class="m"><code>${esc(p.command)}</code> · <code>${esc(p.dir)}</code> · ${plural(p.conv, "conversation", "conversations")} · ${plural(p.projects, "project", "projects")} · ${plural(p.memories, "memory", "memories")}</div></div>
       <div class="acts">${p.missing ? (p.restore_from ? `<button class="btn small primary" data-prestore="${p.id}">Restore from export…</button>` : "") : `<button class="btn small" data-pext="${p.id}" data-ext="skills">Skills</button><button class="btn small" data-pext="${p.id}" data-ext="mcp">MCP</button><button class="btn small" data-pexport="${p.id}">Export…</button>`}<button class="btn small" data-pedit="${p.id}">Edit</button>
         ${p.primary ? "" : `<button class="btn small danger" data-pdel="${p.id}">Delete</button>`}</div></div>`).join("")}</div>
+    ${remotesHtml()}
     <div class="section-title">Sharing</div>
     <div class="health">${S.sharing.map(p => `<div class="hcard"><h2>${esc(p.label)} <span class="hint" style="font-weight:400">shares from ${esc(p.source)}</span></h2>
       <div class="share"><div class="txt"><b>Everything</b><div>Skills, agents, commands, plugins, CLAUDE.md and every project, conversations included: only the account stays different</div></div>
@@ -226,6 +227,7 @@ function renderSharing() {
   $("#ptemplates").onclick = manageTemplates;
   wireByFolder();
   wireGithub();
+  wireRemotes();
   document.querySelectorAll("[data-pall]").forEach(b => b.onclick = () => shareEverything(b.dataset.pall));
   document.querySelectorAll("[data-share]").forEach(cb => cb.onchange = async () => {
     const p = S.sharing.find(x => x.id === cb.dataset.prof), it = p.items.find(x => x.item === cb.dataset.share);

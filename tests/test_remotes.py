@@ -1,0 +1,116 @@
+"""Remote machines: a command that starts Claude Code on another computer through ssh.
+
+A fake ssh records its arguments, so the tests check what would run on the other computer
+without reaching one; the end of each test restores every backup and compares the fake home.
+"""
+import json
+import os
+import shutil
+import subprocess
+
+from helpers import basic_home
+
+FAKE_SSH = """#!/bin/sh
+# a fake ssh: records its arguments; host "down" fails like a refused key, the others have claude
+printf '%s\\n' "$@" > "$(dirname "$0")/ssh-args"
+case " $* " in
+  *"@down "*) echo "me@down: Permission denied (publickey)." >&2; exit 255 ;;
+esac
+echo "Welcome"
+echo "/home/me/.local/bin/claude"
+echo "tmux: missing"
+"""
+
+
+def fake_ssh(home):
+    p = home.path("bin/ssh")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(FAKE_SSH)
+    p.chmod(0o755)
+    return p
+
+
+def test_a_remote_machine_gets_a_command(home, app_factory):
+    basic_home(home)
+    home.write(".ssh/config", "Host *\n    AddKeysToAgent yes\nInclude conf.d/*\nHost station gpu-?\n    HostName 10.0.0.2\n")
+    home.write(".ssh/conf.d/work", "Host build # the build server\n")
+    ssh = fake_ssh(home)
+    before = home.snapshot()
+    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh), CC_PROFILES_TERMINAL_DRYRUN="1", CC_PROFILES_TERMINAL_PLATFORM="darwin")
+
+    st = app.get("/api/remotes")
+    assert st["remotes"] == [] and st["hosts"] == ["build", "station"] and st["ssh"]
+
+    # never an option for ssh, never a command already taken
+    assert "Write a host" in app.post_error("/api/remotes/add", {"label": "X", "host": "-oProxyCommand=sh", "command": "claude-x"})
+    assert "Write a host" in app.post_error("/api/remotes/add", {"label": "X", "host": "a b", "command": "claude-x"})
+    assert "already used" in app.post_error("/api/remotes/add", {"label": "X", "host": "station", "command": "claude-work"})
+    assert "line breaks" in app.post_error("/api/remotes/add", {"label": "X\nY", "host": "station", "command": "claude-x"})
+
+    r = app.post("/api/remotes/add", {"label": "Station", "host": "station", "command": "claude-station"})
+    assert r["message"].startswith("Added Station: run claude-station") and r["id"] == "claude-station"
+    launcher = home.path(".local/bin/claude-station")
+    assert os.access(launcher, os.X_OK) and "# managed by cc-profiles (remote: Station)" in launcher.read_text()
+    cfg = json.loads(home.path(".cc-profiles/config.json").read_text())
+    assert cfg["remotes"] == [{"id": "claude-station", "label": "Station", "host": "station", "command": "claude-station"}]
+    row = app.get("/api/remotes")["remotes"][0]
+    assert row["launcher_ok"] and row["launcher"] == "~/.local/bin/claude-station"
+    assert "already used" in app.post_error("/api/remotes/add", {"label": "Y", "host": "build", "command": "claude-station"})
+    # a new profile cannot take the command either
+    assert "already used" in app.post_error("/api/profiles/create", {"label": "Station", "id": "station", "base": ""})
+
+    # the launcher runs ssh with a terminal, the host after --, and on the other side a login
+    # shell that starts claude (in tmux when there is one)
+    env = dict(os.environ, PATH=f"{ssh.parent}:/usr/bin:/bin")
+    subprocess.run([str(launcher)], env=env, check=True, timeout=10, capture_output=True)
+    args = home.path("bin/ssh-args").read_text().splitlines()
+    assert args[:3] == ["-t", "--", "station"] and len(args) == 4
+    remote_bin = home.path("remote-bin")
+    remote_bin.mkdir()
+    (remote_bin / "claude").write_text("#!/bin/sh\necho claude-started\n")
+    (remote_bin / "claude").chmod(0o755)
+    out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
+                         env={"SHELL": "/bin/sh", "PATH": f"{remote_bin}:/usr/bin:/bin", "HOME": str(home.path("remote-home"))})
+    assert "claude-started" in out.stdout  # no tmux in that PATH: claude alone
+    (remote_bin / "tmux").write_text('#!/bin/sh\necho "tmux $*"\n')
+    (remote_bin / "tmux").chmod(0o755)
+    out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
+                         env={"SHELL": "/bin/sh", "PATH": f"{remote_bin}:/usr/bin:/bin", "HOME": str(home.path("remote-home"))})
+    assert "tmux new-session -A -s claude claude" in out.stdout  # back into the same session next time
+    shutil.rmtree(remote_bin)
+    shutil.rmtree(home.path("remote-home"), ignore_errors=True)
+
+    # Open in terminal: a script that runs the same ssh, then leaves a shell open
+    r = app.post("/api/remotes/open", {"id": "claude-station"})
+    assert r["message"].startswith("Opening Station in Terminal: Claude Code on station")
+    text = open(r["script"]).read()
+    assert "ssh -t -- station " in text and text.endswith('exec "${SHELL:-/bin/sh}" -l\n')
+
+    # Check: ssh without a prompt, then where claude and tmux are
+    c = app.get("/api/remotes/check?id=claude-station")
+    assert c == {"ok": True, "reach": True, "claude": "/home/me/.local/bin/claude", "tmux": None}
+    args = home.path("bin/ssh-args").read_text().splitlines()
+    assert args[:6] == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "--", "station"]
+
+    app.post("/api/remotes/add", {"label": "Down", "host": "me@down", "command": "claude-down"})
+    c = app.get("/api/remotes/check?id=claude-down")
+    assert not c["reach"] and "Permission denied" in c["error"] and "ssh-copy-id" in c["hint"]
+
+    r = app.post("/api/remotes/delete", {"id": "claude-down"})
+    assert "Nothing changed on me@down" in r["message"] and not home.path(".local/bin/claude-down").exists()
+    assert [x["id"] for x in app.get("/api/remotes")["remotes"]] == ["claude-station"]
+
+    home.path("bin/ssh-args").unlink()
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_a_command_that_is_not_ours_is_never_replaced(home, app_factory):
+    basic_home(home)
+    home.write(".local/bin/claude-box", "#!/bin/sh\necho mine\n")
+    home.path(".local/bin/claude-box").chmod(0o755)
+    app = app_factory(CC_PROFILES_SSH_BINARY=str(fake_ssh(home)))
+    err = app.post_error("/api/remotes/add", {"label": "Box", "host": "box", "command": "claude-box"})
+    assert "already exists" in err
+    assert home.path(".local/bin/claude-box").read_text() == "#!/bin/sh\necho mine\n"
+    assert "remotes" not in json.loads(home.path(".cc-profiles/config.json").read_text())

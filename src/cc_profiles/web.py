@@ -60,6 +60,7 @@ from .slashcommands import (command_copy_plan, command_read, list_commands, op_c
 from .keybindings import (get_keybindings, keybindings_all_plan, op_keybindings_copy, op_keybindings_copy_all,
                           op_keybindings_delete, op_keybindings_save)
 from .storage import get_storage, op_storage_clean
+from .remotes import op_remote_add, op_remote_check, op_remote_delete, op_remote_open, remotes_state
 from .github import (github_state, op_github_account, op_github_identity, op_github_remove, op_github_save,
                      op_github_setup)
 from .extensions import (
@@ -351,6 +352,8 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/update": lambda: check_update(),
                 "/api/macapp": lambda: linuxapp.app_status() if linuxapp.supported() else app_status(),
                 "/api/terminal": lambda: terminal_status(),
+                "/api/remotes": lambda: remotes_state(),
+                "/api/remotes/check": lambda: op_remote_check(q["id"]),  # a GET: up to 20 s, outside the write lock
                 "/api/update/auto": lambda: update_status(),
                 "/api/whatsnew": lambda: whats_new(),
                 "/api/skills": lambda: list_skills(q["profile"]),
@@ -438,6 +441,9 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/macapp": lambda: linuxapp.op_install_app() if linuxapp.supported() else op_install_app(),
                 "/api/terminal": lambda: op_set_terminal(b.get("terminal", "")),
                 "/api/terminal/open": lambda: op_open_terminal(b.get("project"), b.get("profile"), b.get("path")),
+                "/api/remotes/add": lambda: op_remote_add(b.get("label"), b.get("host"), b.get("command")),
+                "/api/remotes/delete": lambda: op_remote_delete(b.get("id")),
+                "/api/remotes/open": lambda: op_remote_open(b.get("id")),
                 "/api/update/auto": lambda: op_update_check(b.get("enabled")),
                 "/api/quota/prefs": lambda: op_quota_prefs(b.get("warn"), b.get("strategy")),
                 "/api/skills/save": lambda: op_skill_save(b["profile"], b["name"], b["content"]),

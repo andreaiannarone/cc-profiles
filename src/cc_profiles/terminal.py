@@ -147,6 +147,18 @@ def op_open_terminal(project, pid, path=None, resume=None):
         if not os.path.isdir(folder):
             raise ApiError(f"Folder does not exist: {pretty(folder)}. Relink the project first")
     prof = profile(pid or folder_profile(folder, row))
+    msg = f"Opening {pretty(folder)} in {{terminal}}, with Claude Code in {prof['label']}" + (
+        ", in the same conversation." if resume else ".")
+    r = open_script(launch_script(folder, prof, resume), f"claude-{prof['id']}", msg)
+    r["profile"] = prof["id"]
+    return r
+
+
+def open_script(text, tag, msg):
+    """Open a new window of the chosen terminal running a script (text, from cc-profiles itself, never
+    from the page). msg is the answer, with {terminal} for the terminal's name."""
+    if not supported():
+        raise ApiError("Opening a terminal works on macOS, and on Linux in a graphical session")
     apps = terminal_apps()
     name = chosen_terminal(apps)
     linux = platform().startswith("linux")
@@ -159,8 +171,8 @@ def op_open_terminal(project, pid, path=None, resume=None):
         if os.path.getmtime(p) < time.time() - 86400:
             os.unlink(p)
     ext = ".sh" if linux else ".command"
-    script = os.path.join(SCRIPT_DIR, f"claude-{prof['id']}-{int(time.time() * 1000)}{ext}")
-    write_text(script, launch_script(folder, prof, resume))
+    script = os.path.join(SCRIPT_DIR, f"{tag}-{int(time.time() * 1000)}{ext}")
+    write_text(script, text)
     os.chmod(script, 0o700)
     if linux:
         cmd = [apps[name]] + LINUX_TERMINALS[name][1] + [script]
@@ -168,10 +180,9 @@ def op_open_terminal(project, pid, path=None, resume=None):
         cmd = ["/usr/bin/open", "-na", apps[name], "--args", "-e", script]
     else:
         cmd = ["/usr/bin/open", "-a", apps[name], script]
-    msg = f"Opening {pretty(folder)} in {name}, with Claude Code in {prof['label']}" + (
-        ", in the same conversation." if resume else ".")
+    msg = msg.replace("{terminal}", name)
     if os.environ.get("CC_PROFILES_TERMINAL_DRYRUN"):  # tests: the script is written, nothing opens
-        return {"message": msg, "command": cmd, "script": script, "profile": prof["id"]}
+        return {"message": msg, "command": cmd, "script": script}
     if linux:  # some terminals keep running until their window closes: wait a second at most
         with tempfile.TemporaryFile() as err:  # a file, not a pipe: a full pipe would block the terminal
             try:
@@ -179,17 +190,17 @@ def op_open_terminal(project, pid, path=None, resume=None):
                                         start_new_session=True, env=tool_env())
                 proc.wait(timeout=1)
             except subprocess.TimeoutExpired:
-                return {"message": msg, "profile": prof["id"]}  # still running: its window is up
+                return {"message": msg}  # still running: its window is up
             except OSError as e:
                 raise ApiError(f"{name} did not open: {e}")
             if proc.returncode:
                 err.seek(0)
                 raise ApiError(f"{name} did not open: {err.read().decode(errors='replace').strip()}")
-        return {"message": msg, "profile": prof["id"]}
+        return {"message": msg}
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise ApiError(f"{name} did not open: {(r.stderr or r.stdout).strip()}")
-    return {"message": msg, "profile": prof["id"]}
+    return {"message": msg}
 
 
 # ---------------------------------------------------------------------------

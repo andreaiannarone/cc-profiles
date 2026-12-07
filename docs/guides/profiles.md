@@ -95,6 +95,29 @@ Deleting is refused:
 - for the source profile, because the others share from it;
 - while a session is open in the profile (a `claude` process is running in the profile, or one of its conversations was written in the last 2 minutes), because a running Claude Code would keep writing into a folder that is gone.
 
+## Remote machines
+
+A remote machine is Claude Code on another computer, such as a desktop at the office or a server, used from this one through `ssh` as if you were sitting there: it reads and writes that computer's files, runs its commands and uses its own sign-in to Claude.
+
+In the Profiles tab, under your profiles, **Add remote machine…** asks for:
+
+- **Name**, e.g. Station.
+- **Host**: a `Host` of `~/.ssh/config` (the menu lists them) or `user@host`.
+- **Command**, `claude-station` by default: the command it adds to `~/.local/bin`.
+
+Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it.
+
+**Check** signs in without asking anything (`ssh -o BatchMode=yes`) and says whether the computer answered, and whether `claude` and `tmux` are installed there.
+
+What it needs:
+
+- `ssh <host>` must sign in without a password: a key copied there (`ssh-copy-id <host>`), in the SSH agent if it has a passphrase (`ssh-add --apple-use-keychain <key>` on a Mac).
+- Claude Code installed on that computer, and signed in there once: run the command and type `/login`. cc-profiles never copies your sign-in, projects or settings to it.
+
+What changes compared with a profile on this computer: pasted images and notifications stay on the other computer, and its projects and memories are not listed here; to manage them, install cc-profiles there too and open it through a tunnel, `ssh -L 4778:127.0.0.1:4777 <host>`, then http://127.0.0.1:4778.
+
+**Remove…** moves the command to the backup; nothing changes on the other computer.
+
 ## Share items
 
 Under **Sharing**, each secondary profile has a switch per item:

@@ -38,13 +38,14 @@ def is_our_launcher(path):
         return False
 
 
-def write_launcher(command, dir_, label, bk):
+def write_launcher(command, dir_, label, bk, script=None):
+    """The launcher of a profile (script: another one of cc-profiles', with LAUNCHER_MARK)."""
     p = launcher_path(command)
     if os.path.lexists(p) and not is_our_launcher(p):
         raise ApiError(f"{pretty(p)} already exists and was not created by cc-profiles")
     bk.mkdir(LAUNCHER_DIR)
     bk.copy(p, f"launcher-{command}")
-    write_text(p, launcher_script(dir_, label))
+    write_text(p, script or launcher_script(dir_, label))
     os.chmod(p, 0o755)
 
 
@@ -84,6 +85,7 @@ def rewrite_alias(old_cmd, new_line, bk):
 def command_conflict(command, others):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}", command):
         return "Invalid command: letters, digits, dashes and underscores only"
+    others = list(others) + [r for r in load_config().get("remotes", []) if isinstance(r, dict)]  # remote machines
     if command == "claude" or any(p.get("command") == command for p in others):
         return f"The command {command} is already used"
     existing = shutil.which(command)
