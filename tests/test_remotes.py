@@ -71,13 +71,14 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     remote_bin.mkdir()
     (remote_bin / "claude").write_text("#!/bin/sh\necho claude-started\n")
     (remote_bin / "claude").chmod(0o755)
+    # only remote_bin on the PATH: CI runners have a real tmux in /usr/bin
     out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
-                         env={"SHELL": "/bin/sh", "PATH": f"{remote_bin}:/usr/bin:/bin", "HOME": str(home.path("remote-home"))})
-    assert "claude-started" in out.stdout  # no tmux in that PATH: claude alone
+                         env={"SHELL": "/bin/sh", "PATH": str(remote_bin), "HOME": str(home.path("remote-home"))})
+    assert "claude-started" in out.stdout, out.stderr  # no tmux in that PATH: claude alone
     (remote_bin / "tmux").write_text('#!/bin/sh\necho "tmux $*"\n')
     (remote_bin / "tmux").chmod(0o755)
     out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
-                         env={"SHELL": "/bin/sh", "PATH": f"{remote_bin}:/usr/bin:/bin", "HOME": str(home.path("remote-home"))})
+                         env={"SHELL": "/bin/sh", "PATH": str(remote_bin), "HOME": str(home.path("remote-home"))})
     assert "tmux new-session -A -s claude claude" in out.stdout  # back into the same session next time
     shutil.rmtree(remote_bin)
     shutil.rmtree(home.path("remote-home"), ignore_errors=True)

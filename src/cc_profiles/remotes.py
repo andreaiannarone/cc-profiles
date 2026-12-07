@@ -102,7 +102,7 @@ else
   for src in "$@"; do
     [ -f "$src" ] || {{ echo "Not a file: $src" >&2; exit 1; }}
     n=$((n + 1))
-    name=$(basename "$src" | tr -c 'A-Za-z0-9._-\\n' '_')
+    name=$(basename "$src" | sed 's/[^A-Za-z0-9._-]/_/g')  # sed, not tr: GNU tr reads _-\\n as a range
     cp "$src" "$tmp/$stamp-$n-$name" || exit 1
   done
 fi
