@@ -321,11 +321,14 @@ function githubHtml() {
       </select>${p.ssh_missing ? `<div class="hint" data-ghsshnote="${p.id}" ${cur === p.ssh ? "" : "hidden"}><span class="badge b-warn">missing</span> ${esc(p.ssh)} is not there any more: pick another key.</div>`
       : p.ssh_custom ? `<div class="hint" data-ghsshnote="${p.id}" ${cur === "=custom" ? "" : "hidden"}><code>${esc(p.ssh_custom)}</code></div>` : ""}`;
   };
-  const rows = g.profiles.map(p => `<tr data-ghrow="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td>${esc(p.label)}</td><td>${account(p)}</td>
-      <td class="path"><code>${esc(p.dir)}</code>${p.default ? ` <span class="hint">(also your terminal)</span>` : ""}</td>
+  // two rows per profile: the fields, then the note on who the commits go out as, under the commit
+  // fields and the SSH key together (the first three cells span both)
+  const rows = g.profiles.map(p => `<tr data-ghrow="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td rowspan="2">${esc(p.label)}</td><td rowspan="2">${account(p)}</td>
+      <td class="path" rowspan="2"><code>${esc(p.dir)}</code>${p.default ? ` <span class="hint">(also your terminal)</span>` : ""}</td>
       <td class="ghcommits"><div class="ghid"><input class="text" data-ghname="${p.id}" value="${esc(ghVal(p, "name"))}" placeholder="${esc(p.suggest?.name || "Name (required)")}" aria-label="Commit name in ${esc(p.label)}">
         <input class="text" data-ghemail="${p.id}" value="${esc(ghVal(p, "email"))}" placeholder="${esc(p.suggest?.email || "Email (required)")}" aria-label="Commit email in ${esc(p.label)}"></div>
-        ${ghIdentityHtml(p)}</td><td>${sshKey(p)}</td></tr>`).join("");
+        </td><td>${sshKey(p)}</td></tr>
+      <tr data-ghsub="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td colspan="2">${ghIdentityHtml(p)}</td></tr>`).join("");
   return `<h2 class="section-title">GitHub</h2>
     <div class="ext-head" style="margin-top:0"><span class="hint">Each profile has its own GitHub CLI folder: <code>gh</code> and <code>git push</code> in its Claude Code sessions use the account picked here, and its commits carry the name and email written here. Left empty, they are filled in from its account: the name of its GitHub profile and its <code>…@users.noreply.github.com</code> address, which GitHub links to the account. Tokens stay in the system keychain. <b>SSH key</b> is the key in <code>${esc(g.ssh_dir)}</code> that <code>git</code> uses for <code>git@…</code> remotes (<code>GIT_SSH_COMMAND</code>); a key with a passphrase must be in the SSH agent, since Claude Code cannot type it.</span></div>
     ${g.gh ? "" : `<div class="notice"><div class="txt"><b>The GitHub CLI is not installed</b><span>Install it with <code>brew install gh</code>, then sign in with <code>gh auth login</code>.</span></div></div>`}
@@ -350,7 +353,7 @@ function ghIdentityHtml(p) {
 function ghMark() {
   const g = S.github; if (!g) return;
   const changed = g.profiles.filter(ghChanged);
-  document.querySelectorAll("[data-ghrow]").forEach(r => r.classList.toggle("changed", changed.some(p => p.id === r.dataset.ghrow)));
+  document.querySelectorAll("[data-ghrow], [data-ghsub]").forEach(r => r.classList.toggle("changed", changed.some(p => p.id === (r.dataset.ghrow || r.dataset.ghsub))));
   const bar = $("#gh-bar"); if (!bar) return;
   bar.hidden = !changed.length;
   $("#gh-count").textContent = plural(changed.length, "profile changed", "profiles changed");

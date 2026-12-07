@@ -437,12 +437,12 @@ def test_github_account_per_profile(page_on_sandbox):
     page.wait_for_function("() => document.querySelector('[data-ghname=\"work\"]')?.value === 'Me At Work'")
     assert y - 150 < page.evaluate("window.scrollY") <= y  # in place (the save bar is gone), not back to the top
     # who the commits go out as, in plain sight, and a warning when it is not the account's address
-    now = page.inner_text('[data-ghrow="work"] .ghnow')
+    now = page.inner_text('[data-ghsub="work"] .ghnow')
     assert "Commits go out as Me At Work <me@work.example>" in now and "not me-personal" in now
     page.click('[data-ghuse="work"]')
     assert page.input_value('[data-ghemail="work"]') == "me-personal@users.noreply.github.com" and page.is_visible("#gh-bar")
     page.click("#gh-save")
-    page.wait_for_function("() => document.querySelector('[data-ghrow=\"work\"] .ghnow:not(.warn)')?.textContent.includes('✓ me-personal')")
+    page.wait_for_function("() => document.querySelector('[data-ghsub=\"work\"] .ghnow:not(.warn)')?.textContent.includes('✓ me-personal')")
     # another account: the sign-in command for the profile's own folder
     page.select_option('[data-ghacc="work"]', "+")
     page.wait_for_selector("#gh-cmd")
