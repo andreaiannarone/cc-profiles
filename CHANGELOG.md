@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Profiles → GitHub: an **SSH key** for each profile. Pick one of the keys in `~/.ssh` and `git` in that profile's Claude Code sessions uses it for SSH remotes (`git@github.com:…`), and only it, so a work profile pushes with the work key. It is set as `GIT_SSH_COMMAND` in the profile's settings; no key is read or copied.
+
 ## [0.9.0] - 2026-12-07
 
 ### Fixed

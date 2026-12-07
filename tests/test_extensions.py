@@ -417,6 +417,54 @@ def test_github_table_is_saved_in_one_backup(home, app_factory):
     assert home.snapshot() == before
 
 
+def test_each_profile_picks_its_ssh_key(home, app_factory):
+    basic_home(home)
+    home.write(".ssh/id_ed25519", "PRIVATE personal\n")
+    home.write(".ssh/id_ed25519.pub", "ssh-ed25519 AAAA me@home\n")
+    home.write(".ssh/id work", "PRIVATE work\n")  # a space in the name: quoted in the command
+    home.write(".ssh/id work.pub", "ssh-ed25519 BBBB me@work.example\n")
+    home.write(".ssh/known_hosts", "github.com ssh-ed25519 CCCC\n")  # not a key: no .pub
+    home.json(".claude-work/settings.json", {"env": {"KEEP": "1"}})
+    home.json(".claude/settings.json", {"env": {"GIT_SSH_COMMAND": "ssh -F ~/.ssh/other_config"}})
+    before = home.snapshot()
+    app = app_factory()
+
+    g = app.get("/api/github")
+    assert g["ssh_keys"] == [{"path": "~/.ssh/id work", "comment": "me@work.example"},
+                             {"path": "~/.ssh/id_ed25519", "comment": "me@home"}]
+    work = next(p for p in g["profiles"] if p["id"] == "work")
+    assert (work["ssh"], work["ssh_custom"]) == ("", "")
+
+    # only a key listed in ~/.ssh, and nothing is written when one is refused
+    assert "Not an SSH key" in app.post_error("/api/github/save", {"changes": [{"profile": "work", "ssh": "/etc/passwd"}]})
+    r = app.post("/api/github/save", {"changes": [{"profile": "work", "ssh": "~/.ssh/id work"}]})
+    assert r["message"].startswith("Git over SSH in Work uses ~/.ssh/id work.")
+    env = json.loads(home.path(".claude-work/settings.json").read_text())["env"]
+    assert env["GIT_SSH_COMMAND"] == f"ssh -i '{home.path('.ssh/id work')}' -o IdentitiesOnly=yes" and env["KEEP"] == "1"
+    import shlex
+    assert shlex.split(env["GIT_SSH_COMMAND"])[2] == str(home.path(".ssh/id work"))
+    work = next(p for p in app.get("/api/github")["profiles"] if p["id"] == "work")
+    assert (work["ssh"], work["ssh_missing"]) == ("~/.ssh/id work", False)
+    assert app.post("/api/github/save", {"changes": [{"profile": "work", "ssh": "~/.ssh/id work"}]})["message"] == "Nothing changed."
+    assert "PRIVATE" not in json.dumps(app.get("/api/github"))  # a private key is never read
+
+    # a key deleted afterwards is shown as missing
+    home.path(".ssh/id work").unlink()
+    work = next(p for p in app.get("/api/github")["profiles"] if p["id"] == "work")
+    assert (work["ssh"], work["ssh_missing"]) == ("~/.ssh/id work", True)
+
+    # a command written by hand is shown as it is, and "default keys" removes it
+    default = next(p for p in app.get("/api/github")["profiles"] if p["id"] == "default")
+    assert (default["ssh"], default["ssh_custom"]) == ("", "ssh -F ~/.ssh/other_config")
+    app.post("/api/github/save", {"changes": [{"profile": "default", "ssh": ""}]})
+    assert "env" not in json.loads(home.path(".claude/settings.json").read_text())
+    assert app.post("/api/github/save", {"changes": [{"profile": "default", "ssh": ""}]})["message"] == "Nothing changed."
+
+    home.write(".ssh/id work", "PRIVATE work\n")
+    app.restore_all()
+    assert home.snapshot() == before
+
+
 def test_with_active_user_keeps_the_rest_of_hosts_yml():
     from cc_profiles.github import parse_users, with_active_user
     lines = ["github.example.com:", "    user: corp", "github.com:", "    git_protocol: ssh", "    users:",

@@ -5,6 +5,7 @@
 import json
 import os
 import re
+import shlex
 import subprocess
 import time
 import urllib.parse
@@ -452,8 +453,9 @@ def github_state():
         rows.append({"id": p["id"], "label": p["label"], "dir": pretty(own_folder(p)), "user": active,
                      "users": users, "set_up": set_up(p), "shared": shares_settings(p), "default": is_default(p),
                      "name": env.get(GIT_ENV["name"][0], ""), "email": env.get(GIT_ENV["email"][0], ""),
-                     "suggest": suggested_identity(p), "renamed": renamed_to(used_folder(p))})
+                     "suggest": suggested_identity(p), "renamed": renamed_to(used_folder(p)), **profile_ssh(p)})
     return {"gh": bool(find_tool("gh")), "git_uses_gh": git_uses_gh(), "accounts": known_users(), "profiles": rows,
+            "ssh_keys": ssh_keys(), "ssh_dir": pretty(ssh_dir()),
             "account_list": account_list(), "accounts_dir": pretty(accounts_folder())}
 
 
@@ -635,6 +637,88 @@ def identity_change(prof, name, email):
     return None if all(env.get(k) == v for k, v in want.items()) else want
 
 
+# ---------------------------------------------------------------------------
+# Which SSH key git uses
+# ---------------------------------------------------------------------------
+# git over SSH (git@github.com:…) ignores the GitHub CLI: it signs in with an SSH key. A profile
+# can pick one of the keys in ~/.ssh, set as GIT_SSH_COMMAND in its env; IdentitiesOnly keeps ssh
+# from offering the agent's other keys first (GitHub would take the first one it knows, maybe
+# another account's). Only file names are read, never a private key, and no key is copied.
+SSH_ENV = "GIT_SSH_COMMAND"
+
+
+def ssh_dir():
+    return os.path.join(HOME, ".ssh")
+
+
+def ssh_keys():
+    """The private keys in ~/.ssh (a file with a .pub next to it): [{path, comment}], the comment of its .pub."""
+    try:
+        names = sorted(os.listdir(ssh_dir()))
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        path = os.path.join(ssh_dir(), n)
+        if n.endswith(".pub") or n.startswith(".") or not os.path.isfile(path) or not os.path.isfile(path + ".pub"):
+            continue
+        try:
+            with open(path + ".pub") as f:
+                parts = f.readline().split(None, 2)
+        except (OSError, UnicodeDecodeError):
+            parts = []
+        out.append({"path": pretty(path), "comment": parts[2].strip() if len(parts) > 2 else ""})
+    return out
+
+
+def ssh_command(path):
+    return f"ssh -i {shlex.quote(path)} -o IdentitiesOnly=yes"
+
+
+def ssh_key_of(cmd):
+    """The key file of a GIT_SSH_COMMAND written by cc-profiles (as ~/…), or None for any other command."""
+    try:
+        parts = shlex.split(cmd) if isinstance(cmd, str) else []
+    except ValueError:
+        return None
+    if len(parts) == 5 and parts[0] == "ssh" and parts[1] == "-i" and parts[3:] == ["-o", "IdentitiesOnly=yes"]:
+        return pretty(os.path.expanduser(parts[2]))
+    return None
+
+
+def profile_ssh(prof):
+    """{ssh: the key picked (~/…) or "", ssh_custom: a GIT_SSH_COMMAND written by hand, ssh_missing}."""
+    cmd = profile_env(prof)[0].get(SSH_ENV)
+    if not cmd:
+        return {"ssh": "", "ssh_custom": "", "ssh_missing": False}
+    key = ssh_key_of(cmd)
+    if not key:
+        return {"ssh": "", "ssh_custom": str(cmd), "ssh_missing": False}
+    return {"ssh": key, "ssh_custom": "", "ssh_missing": not os.path.isfile(os.path.expanduser(key))}
+
+
+def ssh_change(prof, key):
+    """The env value for the profile's SSH key ("" for none); False when nothing changes."""
+    key = (key or "").strip()
+    if key and key not in {k["path"] for k in ssh_keys()}:
+        raise ApiError(f"Not an SSH key in {pretty(ssh_dir())}: {key}. Create one with ssh-keygen -t ed25519 first")
+    cur = profile_env(prof)[0].get(SSH_ENV)
+    want = ssh_command(os.path.expanduser(key)) if key else None
+    if not key and not cur:
+        return False
+    if key and ssh_key_of(cur) == key:
+        return False
+    return want
+
+
+def apply_ssh(prof, want, bk):
+    set_env(prof, {SSH_ENV: want}, bk)
+    key = ssh_key_of(want) if want else None
+    note = f"git over SSH in {prof['label']} uses {key}" if key else f"git over SSH in {prof['label']} uses the default keys"
+    bk.note(note)
+    return note + shared_note(settings_files(prof)["settings"])
+
+
 def apply_account(prof, user, bk):
     folder = own_folder(prof)
     path = os.path.join(folder, "hosts.yml")
@@ -655,7 +739,7 @@ def apply_identity(prof, want, bk):
 
 def op_github_save(changes):
     """Save the GitHub table: every change is checked first, then all are written in one backup.
-    changes: [{"profile", "user"?, "name"?, "email"?}]."""
+    changes: [{"profile", "user"?, "name"?, "email"?, "ssh"?}]."""
     if not isinstance(changes, list) or not changes:
         raise ApiError("Nothing to save")
     plan = []
@@ -667,19 +751,22 @@ def op_github_save(changes):
         want = identity_change(prof, c.get("name"), c.get("email")) if "name" in c or "email" in c else None
         if user and not want:
             want = follow_account(prof, user)
-        if user or want:
-            plan.append((prof, user, want))
+        ssh = ssh_change(prof, c.get("ssh")) if "ssh" in c else False
+        if user or want or ssh is not False:
+            plan.append((prof, user, want, ssh))
     if not plan:
         return {"message": "Nothing changed."}
-    bk = Backup("github", "GitHub settings of " + ", ".join(p["label"] for p, _, _ in plan))
+    bk = Backup("github", "GitHub settings of " + ", ".join(p["label"] for p, _, _, _ in plan))
     notes = []
-    for prof, user, want in plan:
+    for prof, user, want, ssh in plan:
         if user:
             notes.append(apply_account(prof, user, bk))
         if want:
             notes.append(apply_identity(prof, want, bk))
+        if ssh is not False:
+            notes.append(apply_ssh(prof, ssh, bk))
     msg = "; ".join(notes)
-    profs = [p for p, _, _ in plan]
+    profs = [p for p, _, _, _ in plan]
     hint = session_hint(profs[0]) if len(profs) == 1 else " Open Claude Code sessions pick it up when they restart."
     return {"message": msg[0].upper() + msg[1:] + "." + hint, "backup": bk.close()}
 

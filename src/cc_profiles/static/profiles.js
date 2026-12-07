@@ -290,8 +290,10 @@ async function shareEverything(pid) {
 // Every profile has its own GitHub CLI folder; the menu picks which signed-in account is active there.
 // The table is a draft, as in Settings: changes are marked and saved together with Save changes.
 S.ghDraft = {};
-const ghVal = (p, k) => (S.ghDraft[p.id] && k in S.ghDraft[p.id]) ? S.ghDraft[p.id][k] : (p[k] || "");
-const ghChanged = p => ["user", "name", "email"].some(k => ghVal(p, k) !== (p[k] || ""));
+// The saved value of a field; a GIT_SSH_COMMAND written by hand is "=custom" in the SSH key menu.
+const ghBase = (p, k) => k === "ssh" && p.ssh_custom ? "=custom" : (p[k] || "");
+const ghVal = (p, k) => (S.ghDraft[p.id] && k in S.ghDraft[p.id]) ? S.ghDraft[p.id][k] : ghBase(p, k);
+const ghChanged = p => ["user", "name", "email", "ssh"].some(k => ghVal(p, k) !== ghBase(p, k));
 function githubHtml() {
   const g = S.github;
   if (!g) return "";
@@ -308,17 +310,28 @@ function githubHtml() {
       <div class="hint ghrenamed"><span class="badge b-warn">renamed</span> Now <b>${esc(p.renamed)}</b> on GitHub: the name ${esc(p.user)} may be someone else's.
         <button class="btn small" data-ghrelogin="${p.id}">Sign in again…</button></div>` : ""}`;
   };
+  const sshKey = p => {
+    const cur = ghVal(p, "ssh"), keys = g.ssh_keys || [];
+    const listed = keys.some(k => k.path === p.ssh);
+    return `<select data-ghssh="${p.id}" aria-label="SSH key of ${esc(p.label)}">
+      <option value="" ${cur === "" ? "selected" : ""}>default keys</option>
+      ${p.ssh_custom ? `<option value="=custom" ${cur === "=custom" ? "selected" : ""}>own command</option>` : ""}
+      ${p.ssh && !listed ? `<option value="${esc(p.ssh)}" ${cur === p.ssh ? "selected" : ""}>${esc(p.ssh)}</option>` : ""}
+      ${keys.map(k => `<option value="${esc(k.path)}" ${k.path === cur ? "selected" : ""}>${esc(k.path.split("/").pop())}${k.comment ? ` (${esc(k.comment)})` : ""}</option>`).join("")}
+      </select>${p.ssh_missing ? `<div class="hint" data-ghsshnote="${p.id}" ${cur === p.ssh ? "" : "hidden"}><span class="badge b-warn">missing</span> ${esc(p.ssh)} is not there any more: pick another key.</div>`
+      : p.ssh_custom ? `<div class="hint" data-ghsshnote="${p.id}" ${cur === "=custom" ? "" : "hidden"}><code>${esc(p.ssh_custom)}</code></div>` : ""}`;
+  };
   const rows = g.profiles.map(p => `<tr data-ghrow="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td>${esc(p.label)}</td><td>${account(p)}</td>
       <td class="path"><code>${esc(p.dir)}</code>${p.default ? ` <span class="hint">(also your terminal)</span>` : ""}</td>
       <td><div class="ghid"><input class="text" data-ghname="${p.id}" value="${esc(ghVal(p, "name"))}" placeholder="${esc(p.suggest?.name || "Name (required)")}" aria-label="Commit name in ${esc(p.label)}">
         <input class="text" data-ghemail="${p.id}" value="${esc(ghVal(p, "email"))}" placeholder="${esc(p.suggest?.email || "Email (required)")}" aria-label="Commit email in ${esc(p.label)}"></div>
-        ${ghIdentityHtml(p)}</td></tr>`).join("");
+        ${ghIdentityHtml(p)}</td><td>${sshKey(p)}</td></tr>`).join("");
   return `<h2 class="section-title">GitHub</h2>
-    <div class="ext-head" style="margin-top:0"><span class="hint">Each profile has its own GitHub CLI folder: <code>gh</code> and <code>git push</code> in its Claude Code sessions use the account picked here, and its commits carry the name and email written here. Left empty, they are filled in from its account: the name of its GitHub profile and its <code>…@users.noreply.github.com</code> address, which GitHub links to the account. Tokens stay in the system keychain.</span></div>
+    <div class="ext-head" style="margin-top:0"><span class="hint">Each profile has its own GitHub CLI folder: <code>gh</code> and <code>git push</code> in its Claude Code sessions use the account picked here, and its commits carry the name and email written here. Left empty, they are filled in from its account: the name of its GitHub profile and its <code>…@users.noreply.github.com</code> address, which GitHub links to the account. Tokens stay in the system keychain. <b>SSH key</b> is the key in <code>${esc(g.ssh_dir)}</code> that <code>git</code> uses for <code>git@…</code> remotes (<code>GIT_SSH_COMMAND</code>); a key with a passphrase must be in the SSH agent, since Claude Code cannot type it.</span></div>
     ${g.gh ? "" : `<div class="notice"><div class="txt"><b>The GitHub CLI is not installed</b><span>Install it with <code>brew install gh</code>, then sign in with <code>gh auth login</code>.</span></div></div>`}
     ${g.git_uses_gh === false ? `<div class="notice"><div class="txt"><b>git push ignores the profile's account</b><span>git does not ask <code>gh</code> for GitHub passwords. Run <code>gh auth setup-git</code> once in a terminal.</span></div>
       <button class="btn small" data-copy="gh auth setup-git">Copy command</button></div>` : ""}
-    <div class="table ghtable"><table><thead><tr><th>Profile</th><th>GitHub account</th><th>Folder</th><th>Commits by</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table ghtable"><table><thead><tr><th>Profile</th><th>GitHub account</th><th>Folder</th><th>Commits by</th><th>SSH key</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="savebar" id="gh-bar" hidden><span id="gh-count"></span><span class="grow"></span><button class="btn" id="gh-cancel">Cancel</button><button class="btn primary" id="gh-save">Save changes</button></div>
     ${githubAccountsHtml()}`;
 }
@@ -411,6 +424,11 @@ function wireGithub() {
     $(`[data-ghname="${p.id}"]`).value = p.suggest.name; $(`[data-ghemail="${p.id}"]`).value = p.suggest.email;
     draft(p.id, "name", p.suggest.name); draft(p.id, "email", p.suggest.email);
   });
+  document.querySelectorAll("[data-ghssh]").forEach(sel => sel.onchange = () => {
+    const p = prof(sel.dataset.ghssh), note = $(`[data-ghsshnote="${p.id}"]`);
+    draft(p.id, "ssh", sel.value);
+    if (note) note.hidden = sel.value !== ghBase(p, "ssh");  // the note is about the saved key
+  });
   document.querySelectorAll("[data-ghname]").forEach(i => i.oninput = () => draft(i.dataset.ghname, "name", i.value.trim()));
   document.querySelectorAll("[data-ghemail]").forEach(i => i.oninput = () => draft(i.dataset.ghemail, "email", i.value.trim()));
   document.querySelectorAll("[data-ghname], [data-ghemail]").forEach(i => i.onkeydown = e => { if (e.key === "Enter" && !$("#gh-bar").hidden) $("#gh-save").click(); });
@@ -420,6 +438,7 @@ function wireGithub() {
       const c = { profile: p.id };
       if (ghVal(p, "user") !== (p.user || "")) c.user = ghVal(p, "user");
       if (ghVal(p, "name") !== (p.name || "") || ghVal(p, "email") !== (p.email || "")) { c.name = ghVal(p, "name"); c.email = ghVal(p, "email"); }
+      if (ghVal(p, "ssh") !== ghBase(p, "ssh")) c.ssh = ghVal(p, "ssh");
       return c;
     });
     try { await run(() => api("/api/github/save", { changes })); } catch { return; }

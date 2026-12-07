@@ -28,7 +28,7 @@ The code is one module per area. Each module imports only from the ones above it
 | `statusline.py` | the status line cc-profiles writes for a profile (a `sh` script reading Claude Code's JSON with `jq`), its presets and preview, applied to one profile or to all |
 | `hooks.py` | hooks of `settings.json` and `settings.local.json`: listed (plugin hooks read-only), a command hook added, edited (other keys kept) or moved, any hook deleted or copied to one profile or to all; a hook is named by its place and a fingerprint, so a changed file is never edited blindly |
 | `keybindings.py` | `keybindings.json`: listed, checked as Claude Code checks it, saved whole, removed, copied to one profile or to all |
-| `github.py` | a GitHub account per profile: GitHub CLI folders and their user, `GH_CONFIG_DIR` and the commit identity in the profile's `env`, and a folder of its own for each new profile |
+| `github.py` | a GitHub account per profile: GitHub CLI folders and their user, `GH_CONFIG_DIR`, the commit identity and the SSH key (`GIT_SSH_COMMAND`) in the profile's `env`, and a folder of its own for each new profile |
 | `health.py` | profile summaries, candidate folders, health checks |
 | `backups.py` | list, what a backup changed (steps and diffs, read-only), restore (journal replayed backwards), delete, prune, automatic cleanup (`backup_keep_days`, 90 days by default), kept backups |
 | `storage.py` | disk space of a profile by kind (conversations and what goes with them, caches, logs), and what has been untouched for some days moved into a backup |
