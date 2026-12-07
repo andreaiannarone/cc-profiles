@@ -322,7 +322,7 @@ function githubHtml() {
       : p.ssh_custom ? `<div class="hint" data-ghsshnote="${p.id}" ${cur === "=custom" ? "" : "hidden"}><code>${esc(p.ssh_custom)}</code></div>` : ""}`;
   };
   const rows = g.profiles.map(p => `<tr data-ghrow="${p.id}" class="${ghChanged(p) ? "changed" : ""}"><td>${esc(p.label)}</td><td>${account(p)}</td>
-      <td class="path"><code>${esc(p.dir)}</code>${p.default ? ` <span class="hint">(also your terminal)</span>` : ""}</td>
+      <td class="path"><code>${esc(p.dir).replace(/\//g, "/<wbr>")}</code>${p.default ? ` <span class="hint">(also your terminal)</span>` : ""}</td>
       <td><div class="ghid"><input class="text" data-ghname="${p.id}" value="${esc(ghVal(p, "name"))}" placeholder="${esc(p.suggest?.name || "Name (required)")}" aria-label="Commit name in ${esc(p.label)}">
         <input class="text" data-ghemail="${p.id}" value="${esc(ghVal(p, "email"))}" placeholder="${esc(p.suggest?.email || "Email (required)")}" aria-label="Commit email in ${esc(p.label)}"></div>
         ${ghIdentityHtml(p)}</td><td>${sshKey(p)}</td></tr>`).join("");

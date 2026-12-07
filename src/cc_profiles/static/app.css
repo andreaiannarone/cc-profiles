@@ -155,6 +155,12 @@ textarea.rawtext { width: min(760px, 80vw); min-height: 420px; font-family: var(
 .plug-row .reach { color: var(--warn); }
 .mlist { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .ghtable td { vertical-align: middle; }
+/* profile rows: cells start at the top, so the menus line up with the commit fields (the note under
+   those makes the row taller); text cells move down by half the difference to sit on the fields' middle */
+.ghtable tr[data-ghrow] td { vertical-align: top; }
+.ghtable tr[data-ghrow] td:first-child, .ghtable tr[data-ghrow] td.path { padding-top: 17px; }
+.ghtable tr[data-ghrow] td.path code, .ghtable tr[data-ghrow] td.path .hint { word-break: normal; overflow-wrap: normal; }  /* breaks after a / only */
+.ghtable tr[data-ghrow] td.path .hint { display: block; }
 .ghtable tr.changed td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .ghtable tr.changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .ghid { display: flex; gap: 6px; }
