@@ -107,6 +107,13 @@ In the Profiles tab, under your profiles, **Add remote machine…** asks for:
 
 Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it.
 
+Images pasted into the terminal (Ctrl+V) do not reach the other computer: Claude Code there reads that computer's clipboard. A second command, **`claude-station-paste`**, sends them:
+
+- with no argument, it takes the image you copied (a screenshot with Ctrl+Shift+Cmd+4, for example; it uses `pngpaste` when installed, else macOS itself, `wl-paste` or `xclip` on Linux);
+- with files, `claude-station-paste ~/Desktop/shot.png other.jpg`, it takes those.
+
+It copies them with `scp` to `~/.cache/cc-profiles-images` on the other computer (a folder only you can read, emptied of files older than a week), prints their paths there and puts them in the clipboard: paste them into Claude Code (⌘V) and ask about them.
+
 **Check** signs in without asking anything (`ssh -o BatchMode=yes`) and says whether the computer answered, and whether `claude` and `tmux` are installed there.
 
 What it needs:

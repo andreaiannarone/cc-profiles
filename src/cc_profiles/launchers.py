@@ -85,8 +85,9 @@ def rewrite_alias(old_cmd, new_line, bk):
 def command_conflict(command, others):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}", command):
         return "Invalid command: letters, digits, dashes and underscores only"
-    others = list(others) + [r for r in load_config().get("remotes", []) if isinstance(r, dict)]  # remote machines
-    if command == "claude" or any(p.get("command") == command for p in others):
+    remote = [r for r in load_config().get("remotes", []) if isinstance(r, dict)]  # remote machines: 2 commands each
+    taken = {p.get("command") for p in list(others) + remote} | {f"{r.get('command')}-paste" for r in remote}
+    if command == "claude" or command in taken:
         return f"The command {command} is already used"
     existing = shutil.which(command)
     if existing and not is_our_launcher(existing):

@@ -158,7 +158,7 @@ Optional; absent until the first start, which adds `/cc-profiles` to every profi
 
 ### `remotes`
 
-Optional: the remote machines, `[{"id", "label", "host", "command"}]`. Each has a launcher in `~/.local/bin` named `command`, marked like the profiles' ones. See [Remote machines](guides/profiles.md#remote-machines).
+Optional: the remote machines, `[{"id", "label", "host", "command"}]`. Each has two launchers in `~/.local/bin`, `command` and `command-paste`, marked like the profiles' ones. See [Remote machines](guides/profiles.md#remote-machines).
 
 ## Templates
 
@@ -170,7 +170,7 @@ Profile templates are `.zip` files in `~/.cc-profiles/templates/<name>.zip`, in 
 |---|---|
 | profile folders and `~/.claude.json` | the operations you run |
 | `~/.local/bin/<command>` | creating, editing or deleting a profile (launcher scripts). Only files containing `# managed by cc-profiles` are ever rewritten or removed |
-| `~/.local/bin/<command>` of a remote machine | its launcher (`remotes.py`), marked like the profiles' ones: `ssh -t -- <host>` and Claude Code there |
+| `~/.local/bin/<command>` and `<command>-paste` of a remote machine | its launchers (`remotes.py`), marked like the profiles' ones: `ssh -t -- <host>` and Claude Code there; images sent with `scp` to `~/.cache/cc-profiles-images` on that computer |
 | `~/.config/gh`, `~/.config/gh-<id>`, `~/.config/gh-accounts` | GitHub CLI folders. At start, each profile without one gets `~/.config/gh-<id>` (a copy of `config.yml` and of `hosts.yml` without any token line), and `GH_CONFIG_DIR` in the `env` of its `settings.json`; picking an account rewrites the `user:` line of its `hosts.yml`, removing an account its entry. At start, a profile without a commit identity gets the one of its account (`GIT_AUTHOR_*` and `GIT_COMMITTER_*` in its `env`). Picking an SSH key sets `GIT_SSH_COMMAND` in its `env`; `~/.ssh` is only listed, never written. Tokens in the system keychain are never read or written. See [A GitHub account per profile](guides/profiles.md#a-github-account-per-profile) |
 | `~/Applications/cc-profiles.app` | macOS, the [Mac app](mac-app.md): only an app marked as made by cc-profiles is ever rewritten or removed |
 | `~/.local/share/applications/cc-profiles.desktop` and its icon | Linux, the desktop entry (`linux_app`); only a file marked as made by cc-profiles is ever rewritten or removed |

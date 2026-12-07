@@ -46,6 +46,64 @@ def remote_script(host, label):
             f"exec ssh -t -- {shlex.quote(host)} {shlex.quote(remote_command(REMOTE))}\n")
 
 
+PASTE_DIR = "~/.cache/cc-profiles-images"  # on the remote computer: private (700), files older than a week go
+
+
+def paste_command(command):
+    return f"{command}-paste"
+
+
+def paste_script(host, label):
+    """<command>-paste: images for Claude Code on the remote computer. The files given, or the image in the
+    clipboard, are copied there with scp; their paths there go to the clipboard, to paste into Claude Code."""
+    q = shlex.quote(host)
+    # sh, bash, zsh and fish alike: no braces, no subshell
+    prep = (f"mkdir -p {PASTE_DIR} && chmod 700 {PASTE_DIR} && find {PASTE_DIR} -type f -mtime +7 -delete; "
+            f"cd {PASTE_DIR} && pwd")
+    return f"""#!/bin/sh
+{LAUNCHER_MARK} (remote: {label}, paste). Safe to delete.
+# Sends images to {host} for Claude Code there: the files given, or the image in the clipboard.
+# Their paths on {host} go to the clipboard: paste them into Claude Code.
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+stamp=$(date +%Y%m%d-%H%M%S)
+if [ $# -eq 0 ]; then
+  f="$tmp/clipboard-$stamp.png"
+  if command -v pngpaste >/dev/null 2>&1; then pngpaste "$f" >/dev/null 2>&1
+  elif command -v osascript >/dev/null 2>&1; then
+    osascript -e 'set png to (the clipboard as «class PNGf»)' \
+      -e "set fh to open for access POSIX file \"$f\" with write permission" \
+      -e 'write png to fh' -e 'close access fh' >/dev/null 2>&1
+  elif command -v wl-paste >/dev/null 2>&1; then wl-paste --type image/png > "$f" 2>/dev/null
+  elif command -v xclip >/dev/null 2>&1; then xclip -selection clipboard -t image/png -o > "$f" 2>/dev/null
+  fi
+  if [ ! -s "$f" ]; then
+    echo "No image in the clipboard: copy one (on a Mac, Ctrl+Shift+Cmd+4), or pass files: $(basename "$0") picture.png" >&2
+    exit 1
+  fi
+else
+  n=0
+  for src in "$@"; do
+    [ -f "$src" ] || {{ echo "Not a file: $src" >&2; exit 1; }}
+    n=$((n + 1))
+    name=$(basename "$src" | tr -c 'A-Za-z0-9._-\\n' '_')
+    cp "$src" "$tmp/$stamp-$n-$name" || exit 1
+  done
+fi
+dir=$(ssh -- {q} {shlex.quote(prep)}) || {{ echo "Could not reach {host}" >&2; exit 1; }}
+dir=$(printf '%s\\n' "$dir" | tail -n 1)
+scp -q -- "$tmp"/* {q}:"$dir/" || {{ echo "Copying to {host} failed" >&2; exit 1; }}
+paths=""
+for f in "$tmp"/*; do paths="$paths${{paths:+ }}$dir/$(basename "$f")"; done
+if command -v pbcopy >/dev/null 2>&1; then printf '%s' "$paths" | pbcopy
+elif command -v wl-copy >/dev/null 2>&1; then printf '%s' "$paths" | wl-copy
+elif command -v xclip >/dev/null 2>&1; then printf '%s' "$paths" | xclip -selection clipboard
+fi
+echo "$paths"
+echo "Copied to {host}; the path is in the clipboard: paste it into Claude Code." >&2
+"""
+
+
 def ssh_hosts():
     """The Host names in ~/.ssh/config and the files it includes, without patterns (* ? !)."""
     out, seen = [], set()
@@ -92,8 +150,9 @@ def remote(rid):
 
 def remotes_state():
     """GET /api/remotes."""
-    rows = [dict(r, launcher=pretty(launcher_path(r["command"])),
-                 launcher_ok=is_our_launcher(launcher_path(r["command"]))) for r in remotes()]
+    rows = [dict(r, launcher=pretty(launcher_path(r["command"])), paste=paste_command(r["command"]),
+                 launcher_ok=all(is_our_launcher(launcher_path(c)) for c in (r["command"], paste_command(r["command"]))))
+            for r in remotes()]
     return {"remotes": rows, "hosts": ssh_hosts(), "ssh": bool(ssh_binary()), "on_path": launcher_dir_in_path(),
             "launcher_dir": pretty(LAUNCHER_DIR)}
 
@@ -113,7 +172,7 @@ def op_remote_add(label, host, command):
     check_label(label)
     host = check_host(host)
     taken = profiles() + remotes()
-    err = command_conflict(command, taken)
+    err = command_conflict(command, taken) or command_conflict(paste_command(command), taken)
     if err:
         raise ApiError(err)
     rid = re.sub(r"[^a-z0-9]+", "-", command.lower()).strip("-") or "remote"
@@ -125,11 +184,13 @@ def op_remote_add(label, host, command):
         raise ApiError("ssh is not installed on this computer")
     bk = Backup("remote-add", f"Remote machine {label} ({host})")
     write_launcher(command, "", label, bk, script=remote_script(host, label))
+    write_launcher(paste_command(command), "", label, bk, script=paste_script(host, label))
     bk.copy(CONFIG_FILE, "config.json")
     cfg = load_config()
     cfg.setdefault("remotes", []).append({"id": rid, "label": label, "host": host, "command": command})
     write_json(CONFIG_FILE, cfg)
-    msg = f"Added {label}: run {command} in a terminal to use Claude Code on {host}."
+    msg = (f"Added {label}: run {command} in a terminal to use Claude Code on {host}, "
+           f"and {paste_command(command)} to send it the image you copied.")
     if not launcher_dir_in_path():
         msg += f" Note: {pretty(LAUNCHER_DIR)} is not in your PATH yet."
     return {"message": msg, "backup": bk.close(), "id": rid}
@@ -138,9 +199,9 @@ def op_remote_add(label, host, command):
 def op_remote_delete(rid):
     r = remote(rid)
     bk = Backup("remote-delete", f"Remove remote machine {r['label']}")
-    p = launcher_path(r["command"])
-    if is_our_launcher(p):
-        bk.stash(p, f"launcher-{r['command']}")
+    for c in (r["command"], paste_command(r["command"])):
+        if is_our_launcher(launcher_path(c)):
+            bk.stash(launcher_path(c), f"launcher-{c}")
     bk.copy(CONFIG_FILE, "config.json")
     cfg = load_config()
     cfg["remotes"] = [x for x in cfg.get("remotes", []) if x.get("id") != rid]

@@ -8,13 +8,13 @@ function remotesHtml() {
   if (!x) return "";
   const row = r => `<div class="prow"><div class="txt">
       <div class="t">${esc(r.label)} <span class="badge b-none">remote</span></div>
-      <div class="m"><code>${esc(r.command)}</code> · <code>ssh ${esc(r.host)}</code>${r.launcher_ok ? "" : ` · <span class="issue">${esc(r.launcher)} is missing: add the machine again</span>`}</div>
+      <div class="m"><code>${esc(r.command)}</code> · <code title="Sends the image you copied, or the files you name, to ${esc(r.host)}, and puts its path there in the clipboard">${esc(r.paste)}</code> · <code>ssh ${esc(r.host)}</code>${r.launcher_ok ? "" : ` · <span class="issue">its commands are missing in ${esc(x.launcher_dir)}: remove it and add it again</span>`}</div>
       <div class="acct none" data-rcheck-out="${esc(r.id)}" hidden></div></div>
     <div class="acts"><button class="btn small" data-rcheck="${esc(r.id)}">Check</button>
       <button class="btn small" data-ropen="${esc(r.id)}">Open in terminal</button>
       <button class="btn small danger" data-rdel="${esc(r.id)}">Remove…</button></div></div>`;
   return `<div class="ext-head"><h2 class="section-title" style="margin:0">Remote machines</h2>
-      <span class="hint">Claude Code on another computer, through ssh: it works on that computer's files, with its own sign-in. It runs inside tmux when the computer has it, so a dropped connection does not stop it.</span>
+      <span class="hint">Claude Code on another computer, through ssh: it works on that computer's files, with its own sign-in. It runs inside tmux when the computer has it, so a dropped connection does not stop it. Pasted images stay here: <code>…-paste</code> sends the one you copied, and puts its path there in the clipboard.</span>
       <button class="btn" id="r-add">Add remote machine…</button></div>
     ${x.remotes.length ? `<div class="table">${x.remotes.map(row).join("")}</div>` : ""}`;
 }
@@ -54,7 +54,7 @@ async function addRemote() {
   const x = S.remotes;
   const slug = v => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
   const resP = modal({ title: "Add remote machine",
-    sub: `Adds a command in <code>${esc(x.launcher_dir)}</code> that signs in to the computer with ssh and starts Claude Code there. Sign in to Claude Code on that computer once, with <code>claude</code>: your sign-in here is never copied.`,
+    sub: `Adds a command in <code>${esc(x.launcher_dir)}</code> that signs in to the computer with ssh and starts Claude Code there, and one ending in <code>-paste</code> that sends it the image you copied. Sign in to Claude Code on that computer once, with <code>claude</code>: your sign-in here is never copied.`,
     body: `<div class="form">
       <label class="f">Name<input class="text" id="r-label" placeholder="e.g. Station"></label>
       <label class="f">Host<input class="text" id="r-host" list="r-hosts" placeholder="${esc(x.hosts[0] || "e.g. me@station.local")}" autocomplete="off" spellcheck="false"></label>

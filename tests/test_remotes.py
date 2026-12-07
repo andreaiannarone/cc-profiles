@@ -14,6 +14,7 @@ FAKE_SSH = """#!/bin/sh
 # a fake ssh: records its arguments; host "down" fails like a refused key, the others have claude
 printf '%s\\n' "$@" > "$(dirname "$0")/ssh-args"
 case " $* " in
+  *cc-profiles-images*) echo "Welcome"; echo "/home/me/.cache/cc-profiles-images"; exit 0 ;;
   *"@down "*) echo "me@down: Permission denied (publickey)." >&2; exit 255 ;;
 esac
 echo "Welcome"
@@ -101,6 +102,62 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     assert [x["id"] for x in app.get("/api/remotes")["remotes"]] == ["claude-station"]
 
     home.path("bin/ssh-args").unlink()
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def tool(folder, name, text):
+    p = folder / name
+    p.write_text("#!/bin/sh\n" + text)
+    p.chmod(0o755)
+
+
+def test_paste_sends_images_to_the_remote_machine(home, app_factory):
+    """<command>-paste: the files given, or the clipboard's image, go to the remote computer with scp,
+    and their paths there go to the clipboard."""
+    basic_home(home)
+    ssh = fake_ssh(home)
+    bin_ = ssh.parent
+    tool(bin_, "scp", 'printf "%s\\n" "$@" > "$(dirname "$0")/scp-args"\n')
+    tool(bin_, "pbcopy", 'cat > "$(dirname "$0")/clipboard"\n')
+    tool(bin_, "pngpaste", 'printf PNG > "$1"\n')
+    before = home.snapshot()
+    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh))
+    r = app.post("/api/remotes/add", {"label": "Station", "host": "station", "command": "claude-station"})
+    assert "claude-station-paste to send it the image" in r["message"]
+    paste = home.path(".local/bin/claude-station-paste")
+    assert os.access(paste, os.X_OK) and "# managed by cc-profiles (remote: Station, paste)" in paste.read_text()
+    assert app.get("/api/remotes")["remotes"][0]["paste"] == "claude-station-paste"
+    # the paste command is taken too, by a profile or another remote machine
+    assert "already used" in app.post_error("/api/remotes/add", {"label": "P", "host": "station", "command": "claude-station-paste"})
+
+    env = dict(os.environ, PATH=f"{bin_}:/usr/bin:/bin")
+    shot = home.path("Desktop/my shot.png")
+    shot.parent.mkdir(exist_ok=True)
+    shot.write_bytes(b"PNG")
+    out = subprocess.run([str(paste), str(shot)], env=env, capture_output=True, text=True, timeout=10)
+    assert out.returncode == 0, out.stderr
+    path = out.stdout.strip()
+    assert path.startswith("/home/me/.cache/cc-profiles-images/") and path.endswith("-1-my_shot.png")
+    assert home.path("bin/clipboard").read_text() == path
+    scp = home.path("bin/scp-args").read_text().splitlines()
+    assert scp[:2] == ["-q", "--"] and scp[2].endswith("-1-my_shot.png") and scp[3] == "station:/home/me/.cache/cc-profiles-images/"
+
+    out = subprocess.run([str(paste)], env=env, capture_output=True, text=True, timeout=10)  # the clipboard's image
+    assert out.returncode == 0 and "/clipboard-" in out.stdout and out.stdout.strip().endswith(".png")
+
+    tool(bin_, "pngpaste", "exit 1\n")  # nothing in the clipboard
+    out = subprocess.run([str(paste)], env=env, capture_output=True, text=True, timeout=10)
+    assert out.returncode == 1 and "No image in the clipboard" in out.stderr
+    out = subprocess.run([str(paste), "missing.png"], env=env, capture_output=True, text=True, timeout=10)
+    assert out.returncode == 1 and "Not a file: missing.png" in out.stderr
+
+    app.post("/api/remotes/delete", {"id": "claude-station"})
+    assert not paste.exists() and not home.path(".local/bin/claude-station").exists()
+    shutil.rmtree(home.path("Desktop"))
+    for f in ("scp-args", "clipboard", "ssh-args"):
+        home.path(f"bin/{f}").unlink()
+    tool(bin_, "pngpaste", 'printf PNG > "$1"\n')
     app.restore_all()
     assert home.snapshot() == before
 
