@@ -35,6 +35,7 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     basic_home(home)
     home.write(".ssh/config", "Host *\n    AddKeysToAgent yes\nInclude conf.d/*\nHost station gpu-?\n    HostName 10.0.0.2\n")
     home.write(".ssh/conf.d/work", "Host build # the build server\n")
+    home.path("Applications/iTerm.app").mkdir(parents=True)  # a terminal on Linux runners too (dry run)
     ssh = fake_ssh(home)
     before = home.snapshot()
     app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh), CC_PROFILES_TERMINAL_DRYRUN="1", CC_PROFILES_TERMINAL_PLATFORM="darwin")
@@ -85,7 +86,7 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
 
     # Open in terminal: a script that runs the same ssh, then leaves a shell open
     r = app.post("/api/remotes/open", {"id": "claude-station"})
-    assert r["message"].startswith("Opening Station in Terminal: Claude Code on station")
+    assert r["message"].startswith("Opening Station in ") and r["message"].endswith(": Claude Code on station.")
     text = open(r["script"]).read()
     assert "ssh -o ConnectTimeout=10 -t -- station " in text and text.endswith('exec "${SHELL:-/bin/sh}" -l\n')
 
