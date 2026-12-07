@@ -65,7 +65,8 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     env = dict(os.environ, PATH=f"{ssh.parent}:/usr/bin:/bin")
     subprocess.run([str(launcher)], env=env, check=True, timeout=10, capture_output=True)
     args = home.path("bin/ssh-args").read_text().splitlines()
-    assert args[:3] == ["-t", "--", "station"] and len(args) == 4
+    assert args[:5] == ["-o", "ConnectTimeout=10", "-t", "--", "station"] and len(args) == 6
+    args = args[2:]  # the rest as before: -t, --, the host, the command
     remote_bin = home.path("remote-bin")
     remote_bin.mkdir()
     (remote_bin / "claude").write_text("#!/bin/sh\necho claude-started\n")
@@ -85,7 +86,7 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     r = app.post("/api/remotes/open", {"id": "claude-station"})
     assert r["message"].startswith("Opening Station in Terminal: Claude Code on station")
     text = open(r["script"]).read()
-    assert "ssh -t -- station " in text and text.endswith('exec "${SHELL:-/bin/sh}" -l\n')
+    assert "ssh -o ConnectTimeout=10 -t -- station " in text and text.endswith('exec "${SHELL:-/bin/sh}" -l\n')
 
     # Check: ssh without a prompt, then where claude and tmux are
     c = app.get("/api/remotes/check?id=claude-station")
@@ -96,6 +97,15 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     app.post("/api/remotes/add", {"label": "Down", "host": "me@down", "command": "claude-down"})
     c = app.get("/api/remotes/check?id=claude-down")
     assert not c["reach"] and "Permission denied" in c["error"] and "ssh-copy-id" in c["hint"]
+    # the command says in words what went wrong, and where to look
+    out = subprocess.run([str(home.path(".local/bin/claude-down"))], env=env, capture_output=True, text=True, timeout=10)
+    assert out.returncode == 255
+    assert "Could not reach me@down. In cc-profiles, Profiles → Remote machines → Down → Check says what is wrong." in out.stderr
+    tool(ssh.parent, "ssh-127", "exit 127\n")
+    lines = home.path(".local/bin/claude-down").read_text().replace("ssh -o", "ssh-127 -o")
+    gone = subprocess.run(["/bin/sh", "-c", lines], env=env, capture_output=True, text=True, timeout=10)
+    assert gone.returncode == 127 and "Claude Code was not found on me@down" in gone.stderr
+    home.path("bin/ssh-127").unlink()
 
     r = app.post("/api/remotes/delete", {"id": "claude-down"})
     assert "Nothing changed on me@down" in r["message"] and not home.path(".local/bin/claude-down").exists()
@@ -141,7 +151,8 @@ def test_paste_sends_images_to_the_remote_machine(home, app_factory):
     assert path.startswith("/home/me/.cache/cc-profiles-images/") and path.endswith("-1-my_shot.png")
     assert home.path("bin/clipboard").read_text() == path
     scp = home.path("bin/scp-args").read_text().splitlines()
-    assert scp[:2] == ["-q", "--"] and scp[2].endswith("-1-my_shot.png") and scp[3] == "station:/home/me/.cache/cc-profiles-images/"
+    assert scp[:4] == ["-q", "-o", "ConnectTimeout=10", "--"] and scp[4].endswith("-1-my_shot.png")
+    assert scp[5] == "station:/home/me/.cache/cc-profiles-images/"
 
     out = subprocess.run([str(paste)], env=env, capture_output=True, text=True, timeout=10)  # the clipboard's image
     assert out.returncode == 0 and "/clipboard-" in out.stdout and out.stdout.strip().endswith(".png")

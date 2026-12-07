@@ -107,6 +107,8 @@ In the Profiles tab, under your profiles, **Add remote machine…** asks for:
 
 Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it.
 
+When the connection fails, the command says so in words after ssh's own message: a computer that is off or out of reach fails after 10 seconds with *Could not reach <host>*, pointing to **Check**; *Claude Code was not found* when it signed in but `claude` is not there. Questions ssh asks in a terminal (a password, a passphrase, *continue connecting (yes/no)?* the first time) are asked as usual: answer them there.
+
 Images pasted into the terminal (Ctrl+V) do not reach the other computer: Claude Code there reads that computer's clipboard. A second command, **`claude-station-paste`**, sends them:
 
 - with no argument, it takes the image you copied (a screenshot with Ctrl+Shift+Cmd+4, for example; it uses `pngpaste` when installed, else macOS itself, `wl-paste` or `xclip` on Linux);

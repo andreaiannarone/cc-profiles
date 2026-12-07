@@ -41,9 +41,25 @@ def remote_command(inner):
     return 'exec "${SHELL:-/bin/sh}" -lic ' + shlex.quote(inner)
 
 
+TIMEOUT = 10  # seconds for ssh to reach the computer: a computer that is off fails fast instead of after minutes
+
+
+def ssh_run(host, label):
+    """Shell lines that start Claude Code on host and, when that fails, say why in words. ssh exits with
+    255 for its own failures (host, network, sign-in); 127 is the remote shell not finding claude."""
+    q = shlex.quote(host)
+    return (f"ssh -o ConnectTimeout={TIMEOUT} -t -- {q} {shlex.quote(remote_command(REMOTE))}\n"
+            "code=$?\n"
+            'if [ "$code" -eq 255 ]; then\n'
+            f"  echo {shlex.quote(f'Could not reach {host}. In cc-profiles, Profiles → Remote machines → {label} → Check says what is wrong.')} >&2\n"
+            'elif [ "$code" -eq 127 ]; then\n'
+            f"  echo {shlex.quote(f'Claude Code was not found on {host}: install it there with curl -fsSL https://claude.ai/install.sh | bash')} >&2\n"
+            "fi\n")  # the name is the user's: quoted, so $ or ` in it is only text
+
+
 def remote_script(host, label):
     return (f"#!/bin/sh\n{LAUNCHER_MARK} (remote: {label}). Safe to delete.\n"
-            f"exec ssh -t -- {shlex.quote(host)} {shlex.quote(remote_command(REMOTE))}\n")
+            + ssh_run(host, label) + 'exit "$code"\n')
 
 
 PASTE_DIR = "~/.cache/cc-profiles-images"  # on the remote computer: private (700), files older than a week go
@@ -90,9 +106,9 @@ else
     cp "$src" "$tmp/$stamp-$n-$name" || exit 1
   done
 fi
-dir=$(ssh -- {q} {shlex.quote(prep)}) || {{ echo "Could not reach {host}" >&2; exit 1; }}
+dir=$(ssh -o ConnectTimeout={TIMEOUT} -- {q} {shlex.quote(prep)}) || {{ echo "Could not reach {host}" >&2; exit 1; }}
 dir=$(printf '%s\\n' "$dir" | tail -n 1)
-scp -q -- "$tmp"/* {q}:"$dir/" || {{ echo "Copying to {host} failed" >&2; exit 1; }}
+scp -q -o ConnectTimeout={TIMEOUT} -- "$tmp"/* {q}:"$dir/" || {{ echo "Copying to {host} failed" >&2; exit 1; }}
 paths=""
 for f in "$tmp"/*; do paths="$paths${{paths:+ }}$dir/$(basename "$f")"; done
 if command -v pbcopy >/dev/null 2>&1; then printf '%s' "$paths" | pbcopy
@@ -215,8 +231,7 @@ def op_remote_open(rid):
     """A terminal window with Claude Code on the remote machine."""
     r = remote(rid)
     script = (f"#!/bin/sh\n# cc-profiles: Claude Code on {r['host']} ({r['label']})\nrm -f \"$0\"\n"
-              f"ssh -t -- {shlex.quote(r['host'])} {shlex.quote(remote_command(REMOTE))}\n"
-              f'exec "${{SHELL:-/bin/sh}}" -l\n')
+              + ssh_run(r["host"], r["label"]) + 'exec "${SHELL:-/bin/sh}" -l\n')
     return open_script(script, f"remote-{rid}", f"Opening {r['label']} in {{terminal}}: Claude Code on {r['host']}.")
 
 
