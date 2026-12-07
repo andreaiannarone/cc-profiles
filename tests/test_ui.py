@@ -100,6 +100,29 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     assert errors == []
 
 
+def test_new_profile_on_another_computer(page_on_sandbox):
+    """New profile → On another computer (SSH): the same dialog adds a remote machine, which shows
+    under Your profiles; Add remote machine there opens it already set to SSH."""
+    page, errors = page_on_sandbox
+    open_tab(page, "profiles")
+    page.click("button.primary[data-newprofile]")
+    page.wait_for_selector("#np-where")
+    assert page.evaluate("document.activeElement.id") == "np-label" and page.is_hidden("#np-remote")
+    page.click('[data-npwhere="remote"]')
+    assert page.evaluate("document.activeElement.id") == "r-label" and page.is_hidden("#np-local")
+    assert page.inner_text('.modal .foot [data-i="0"]') == "Add remote machine"
+    page.fill("#r-label", "Station")
+    assert page.input_value("#r-cmd") == "claude-station"
+    page.fill("#r-host", "me@station.local")
+    page.click('.modal .foot [data-i="0"]')
+    page.wait_for_selector('.prow:has([data-rcheck]) :text("claude-station-paste")')
+    page.click("#r-add")
+    page.wait_for_selector("#np-where")
+    assert page.is_hidden("#np-local") and page.evaluate("document.activeElement.id") == "r-label"
+    page.click(".modal [data-close]")
+    assert errors == []
+
+
 def test_new_profile_from_a_template_offers_sharing(page_on_sandbox):
     page, errors = page_on_sandbox
     page.evaluate('api("/api/templates/save", { profile: "default", name: "Base" })')

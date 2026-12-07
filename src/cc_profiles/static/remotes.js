@@ -22,7 +22,7 @@ function remotesHtml() {
 function wireRemotes() {
   const x = S.remotes;
   if (!x) return;
-  $("#r-add")?.addEventListener("click", addRemote);
+  $("#r-add")?.addEventListener("click", () => newProfile("remote"));
   document.querySelectorAll("[data-ropen]").forEach(b => b.onclick = async () => {
     try { await run(() => api("/api/remotes/open", { id: b.dataset.ropen })); } catch {}
   });
@@ -50,25 +50,24 @@ function wireRemotes() {
   });
 }
 
-async function addRemote() {
-  const x = S.remotes;
-  const slug = v => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
-  const resP = modal({ title: "Add remote machine",
-    sub: `Adds a command in <code>${esc(x.launcher_dir)}</code> that signs in to the computer with ssh and starts Claude Code there, and one ending in <code>-paste</code> that sends it the image you copied. Sign in to Claude Code on that computer once, with <code>claude</code>: your sign-in here is never copied.`,
-    body: `<div class="form">
-      <label class="f">Name<input class="text" id="r-label" placeholder="e.g. Station"></label>
+// The fields of a remote machine, in New profile (On another computer)
+const remoteSub = x => `Adds a command in <code>${esc(x.launcher_dir)}</code> that signs in to the computer with ssh and starts Claude Code there, and one ending in <code>-paste</code> that sends it the image you copied. Sign in to Claude Code on that computer once, with <code>claude</code>: your sign-in here is never copied.`;
+function remoteFieldsHtml(x) {
+  return `<label class="f">Name<input class="text" id="r-label" placeholder="e.g. Station"></label>
       <label class="f">Host<input class="text" id="r-host" list="r-hosts" placeholder="${esc(x.hosts[0] || "e.g. me@station.local")}" autocomplete="off" spellcheck="false"></label>
       <datalist id="r-hosts">${x.hosts.map(h => `<option value="${esc(h)}">`).join("")}</datalist>
       <div class="hint">${x.hosts.length ? `A <code>Host</code> from <code>~/.ssh/config</code>, or <code>user@host</code>.` : `<code>user@host</code>, or a <code>Host</code> you add to <code>~/.ssh/config</code>.`} ssh must sign in without asking for a password: use a key, in the SSH agent if it has a passphrase.</div>
       <label class="f">Command<input class="text" id="r-cmd" placeholder="e.g. claude-station" spellcheck="false"></label>
-      ${x.ssh ? "" : `<div class="hint issue">ssh is not installed on this computer.</div>`}
-    </div>`, actions: [{ label: "Add remote machine", kind: "primary", value: "ok" }] });
+      ${x.ssh ? "" : `<div class="hint issue">ssh is not installed on this computer.</div>`}`;
+}
+function wireRemoteFields() {
+  const slug = v => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
   const L = $("#r-label"), C = $("#r-cmd"); let touched = false;
   L.oninput = () => { if (!touched) C.value = L.value ? "claude-" + slug(L.value) : ""; };
   C.oninput = () => { touched = true; };
-  const res = await resP;
-  if (!res) return;
-  const v = sel => $(sel, res.el).value;
+}
+async function submitRemote(el) {
+  const v = sel => $(sel, el).value;
   try { await run(() => api("/api/remotes/add", { label: v("#r-label"), host: v("#r-host"), command: v("#r-cmd") })); } catch { return; }
-  loadSharing();
+  if (S.tab === "profiles") loadSharing();
 }

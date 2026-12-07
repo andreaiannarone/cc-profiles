@@ -99,7 +99,7 @@ Deleting is refused:
 
 A remote machine is Claude Code on another computer, such as a desktop at the office or a server, used from this one through `ssh` as if you were sitting there: it reads and writes that computer's files, runs its commands and uses its own sign-in to Claude.
 
-In the Profiles tab, under your profiles, **Add remote machine…** asks for:
+Add one with **New profile** → **On another computer (SSH)**, or with **Add remote machine…** in the Profiles tab, under your profiles. It asks for:
 
 - **Name**, e.g. Station.
 - **Host**: a `Host` of `~/.ssh/config` (the menu lists them) or `user@host`.

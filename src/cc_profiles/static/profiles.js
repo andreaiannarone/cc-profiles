@@ -506,14 +506,21 @@ function wireByFolder() {
   $("#bf-go").onclick = go;
   $("#bf-path").onkeydown = e => { if (e.key === "Enter") go(); };
 }
-async function newProfile() {
-  let tpl = [], gh = null;
+// mode "remote": the same dialog, set to a remote machine (Profiles → Remote machines → Add)
+async function newProfile(mode = "local") {
+  let tpl = [], gh = null, rm = S.remotes;
   try { tpl = (await api("/api/templates")).templates; } catch {}
   try { gh = await api("/api/github"); } catch {}
+  try { rm = await api("/api/remotes"); } catch {}
+  const LOCAL_SUB = "Creates the folder <code>~/.claude-&lt;id&gt;</code> and a <code>claude-&lt;id&gt;</code> command in <code>~/.local/bin</code> that starts Claude Code in it.";
   const opts = S.profiles.map(p => `<label><input type="radio" name="base" value="${p.id}" ${p.id === S.profiles[0].id ? "checked" : ""}> Copy of ${esc(p.label)} <span class="hint">(settings, MCP servers; you log in again)</span></label>`).join("")
     + tpl.map(t => `<label><input type="radio" name="base" value="template:${esc(t.name)}"> From template: ${esc(t.name)} <span class="hint">(${esc(t.items.join(", ") || "empty")})</span></label>`).join("");
-  const resP = modal({ title: "New profile", sub: "Creates the folder <code>~/.claude-&lt;id&gt;</code> and a <code>claude-&lt;id&gt;</code> command in <code>~/.local/bin</code> that starts Claude Code in it.",
-    body: `<div class="form">
+  const resP = modal({ title: "New profile", sub: `<span id="np-sub">${LOCAL_SUB}</span>`,
+    body: `<div class="seg" id="np-where" role="group" aria-label="Where Claude Code runs" style="margin-bottom:14px">
+        <button data-npwhere="local" aria-pressed="true" class="on">On this computer</button>
+        <button data-npwhere="remote" aria-pressed="false" ${rm ? "" : "disabled"}>On another computer (SSH)</button></div>
+      <div class="form" id="np-remote" hidden>${rm ? remoteFieldsHtml(rm) : ""}</div>
+      <div class="form" id="np-local">
       <label class="f">Name<input class="text" id="np-label" placeholder="e.g. Work"></label>
       <label class="f">Id (folder and command)<input class="text" id="np-id" placeholder="e.g. work"></label>
       <div class="hint" id="np-cmd"></div>
@@ -524,6 +531,20 @@ async function newProfile() {
       <div class="hint" id="np-tpl" hidden></div>
       ${gh?.gh ? `<div class="hint">It gets its own GitHub CLI folder, <code id="np-ghdir">~/.config/gh-&lt;id&gt;</code>, signed in as your current account until you pick another one in Profiles → GitHub.</div>` : ""}
     </div>`, actions: [{ label: "Create profile", kind: "primary", value: "ok" }] });
+  // On this computer, or on another one: the same dialog shows the fields of one or the other
+  let where = "local";
+  const setWhere = w => {
+    where = w;
+    document.querySelectorAll("[data-npwhere]").forEach(b => { b.classList.toggle("on", b.dataset.npwhere === w); b.setAttribute("aria-pressed", String(b.dataset.npwhere === w)); });
+    $("#np-local").hidden = w !== "local"; $("#np-remote").hidden = w !== "remote";
+    $("#np-sub").innerHTML = w === "local" ? LOCAL_SUB : remoteSub(rm);
+    $('.modal .foot [data-i="0"]').textContent = w === "local" ? "Create profile" : "Add remote machine";
+  };
+  document.querySelectorAll("[data-npwhere]").forEach(b => b.onclick = () => { setWhere(b.dataset.npwhere); $(w2field(where)).focus(); });
+  const w2field = w => w === "local" ? "#np-label" : "#r-label";
+  if (rm) wireRemoteFields();
+  if (mode === "remote" && rm) setWhere("remote");
+  $(w2field(where)).focus();  // modal() focused the first field, a hidden one when on this computer
   const L = $("#np-label"), I = $("#np-id"); let touched = false;
   const slug = v => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
   const upd = () => {
@@ -563,6 +584,7 @@ async function newProfile() {
   });
   const res = await resP;
   if (!res) return;
+  if (where === "remote") return submitRemote(res.el);
   const v = sel => $(sel, res.el);
   const base = v('input[name="base"]:checked').value;
   const body = { label: v("#np-label").value, id: v("#np-id").value,
