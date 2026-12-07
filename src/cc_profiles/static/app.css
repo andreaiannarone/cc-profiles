@@ -621,3 +621,6 @@ tr.cmdgroup td { background: var(--panel-2); padding-top: 10px; padding-bottom: 
 td.cmdname { white-space: nowrap; }
 td.cmdname .hint { white-space: normal; }
 .warn-note { color: var(--warn); }
+/* Skills: how the open skill is offered in this profile */
+.skstate { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.skstate label { font-weight: 550; }

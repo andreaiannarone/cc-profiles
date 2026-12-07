@@ -35,7 +35,7 @@ The UI talks to the server through a small JSON API. It is an internal API, made
 | `GET /api/quota/prefs` | | `{warn, strategy, choices, strategies}`: the warning line (**Warn at**, `quota_warn`, 90 by default) and the strategy that picks the profile to go on in (`most`, `weekly` or `order`, `quota_strategy`), with the choices offered. Read-only |
 | `GET /api/quota/switch` | | the prefs above plus `accounts`: each account at or over the warning line, `{key (its quota_profile), email, name, profiles, near: [{label, percent, resets_at}], to}`, `to` being the profile of another account with room (`{profile, label, command, email, name, used, week_resets}`) or `null`. Asks claude.ai only through `/api/quota`'s 5-minute cache |
 | `GET /api/accounts` | | `{accounts: [{email, name, organization, role, plan (such as `Max 5×` or `Team`), billing, extra_usage, since, subscribed, profiles: [{id, label, sign_in}], quota_profile}], not_signed_in}`: the claude.ai accounts the profiles are signed in to, one per account and organization, from the `oauthAccount` of each `.claude.json`. `sign_in` is `ok`, `refresh` (expired: Claude Code refreshes it at the next session) or `signed_out`; `quota_profile` is a profile whose sign-in can ask `/api/quota`, or `null`. Asks claude.ai nothing; tokens are never returned. Read-only |
-| `GET /api/skills` | `profile` | `{skills: [{name, title, description, files, linked}], dir, shared}` |
+| `GET /api/skills` | `profile` | `{skills: [{name, title, description, files, linked, state}], dir, shared}`: `state` is how the profile offers the skill (`skillOverrides`, keyed by `title`): `on`, `name-only`, `user-invocable-only` or `off` |
 | `GET /api/skills/file` | `profile`, `name` | `{content}` of `SKILL.md` and the other `files` in the folder |
 | `GET /api/agents` | `profile` | `{agents: [{name, title, description, model, color, tools, disallowed, effort, valid, linked, lines}], dir, shared, plugins, options, tools, schema_version}`: the profile's subagents; `plugins` the read-only ones of installed plugins (with `plugin`); `options` the dropdowns' values |
 | `GET /api/agents/file` | `profile`, `name` | `{content, fields, prompt, valid, other}`: the whole file, the form's fields, the instructions, and the other keys of the frontmatter |
@@ -120,6 +120,7 @@ Issue kinds in `/api/projects`: `orphan` (folder gone), `profile` (content in a 
 | `POST /api/conversations/move` | `profile`, `project`, `session`, `to`: one conversation and its file snapshots |
 | `POST /api/conversations/delete` | `profile`, `project`, `session` |
 | `POST /api/skills/create` | `profile`, `name`, `description` |
+| `POST /api/skills/state` | `profile`, `name` (the folder), `state` (`on`, `name-only`, `user-invocable-only`, `off`): sets `skillOverrides` in the profile's settings file that already holds the skill's entry, else `settings.json`; `on` removes the entry |
 | `POST /api/skills/save` | `profile`, `name`, `content` (the whole `SKILL.md`) |
 | `POST /api/skills/copy` | `profile`, `name`, `to` |
 | `POST /api/skills/copy-all` | `profile`, `name`: to every profile that lacks it, one backup |

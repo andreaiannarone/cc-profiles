@@ -18,6 +18,13 @@ A skill is a folder `skills/<name>/` with a `SKILL.md` file: a frontmatter with 
 - **New skill…**: asks for a name (lowercase letters, digits and dashes) and a description, and creates `skills/<name>/SKILL.md` ready to fill in.
 - **Copy to…**: copies the whole folder to another profile. It is refused if that profile already has a skill with the same name, or if the two profiles [share](profiles.md) their skills (they already see the same ones).
 - **Copy to all…**: copies the folder to every profile that does not have the skill. The confirmation lists the profiles that get it and the ones skipped, with the reason: they already have a skill with that name, or they share their skills with the source profile (or with a profile that gets it), so they already see it. One backup covers every profile: one Restore undoes it all.
+- **On or off in this profile**: above the editor, the menu *In &lt;profile&gt;* sets how Claude Code offers the skill in that profile:
+  - **On** (the default): Claude uses it when it fits the request, and `/<name>` runs it;
+  - **On, listed by name only**: Claude still sees and uses it, without its description, which saves context;
+  - **Only when you type /&lt;name&gt;**: hidden from Claude, `/<name>` still works;
+  - **Off**: hidden from Claude and from `/`.
+
+  It is Claude Code's `skillOverrides` setting, saved in the profile's `settings.json` (or in `settings.local.json` when the choice is already there), keyed by the skill's name; the skill's folder is not touched. So a skill shared by two profiles can be on in one and off in the other. The cards show *off*, *name only* or */ only* when the skill is not simply on.
 - **Delete**: moves the folder to the backup. For a linked skill only the link is removed; the folder it points to is untouched.
 
 If the profile shares `skills` with others, the header says so: editing, adding or deleting a skill changes it for all of them.

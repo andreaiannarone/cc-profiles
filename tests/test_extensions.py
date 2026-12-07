@@ -4,6 +4,7 @@ Like every end-to-end test here, they run against a real server on a fake home a
 usually end by restoring every backup and comparing the fake home with how it started.
 """
 import json
+import os
 import shutil
 
 from conftest import san
@@ -50,6 +51,45 @@ def test_skill_copy_refused_when_skills_are_shared(home, app_factory):
     assert "shared with Work" in app.get("/api/skills?profile=default")["shared"]
     assert "share their skills" in app.post_error("/api/skills/copy", {"profile": "default", "name": "review",
                                                                         "to": "work"})
+
+
+def test_a_skill_is_turned_off_in_one_profile_only(home, app_factory):
+    """skillOverrides: the skill's own name as the key, in the profile's settings files; a skill shared
+    by two profiles stays on in the other."""
+    basic_home(home)
+    home.write(".claude/skills/rev-folder/SKILL.md", "---\nname: review\ndescription: Review a diff\n---\n")
+    home.write(".claude/skills/deploy/SKILL.md", "---\ndescription: Deploy\n---\n")  # no name: the folder's
+    home.json(".claude-work/settings.local.json", {"skillOverrides": {"review": "name-only"}})
+    shutil.rmtree(home.path(".claude-work/skills"), ignore_errors=True)
+    os.symlink("../.claude/skills", home.path(".claude-work/skills"))  # Work shares Default's skills
+    before = home.snapshot()
+    app = app_factory()
+
+    state = lambda pid: {k["title"]: k["state"] for k in app.get(f"/api/skills?profile={pid}")["skills"]}
+    assert state("default") == {"deploy": "on", "review": "on"}
+    assert state("work") == {"deploy": "on", "review": "name-only"}  # the same folder, its own choice
+
+    r = app.post("/api/skills/state", {"profile": "default", "name": "rev-folder", "state": "off"})
+    assert r["message"].startswith("review is off in Default") and r["backup"]
+    assert json.loads(home.path(".claude/settings.json").read_text())["skillOverrides"] == {"review": "off"}
+    assert state("default")["review"] == "off" and state("work")["review"] == "name-only"
+    app.post("/api/skills/state", {"profile": "default", "name": "deploy", "state": "user-invocable-only"})
+    assert json.loads(home.path(".claude/settings.json").read_text())["skillOverrides"] == {
+        "review": "off", "deploy": "user-invocable-only"}
+    assert "already off" in app.post("/api/skills/state", {"profile": "default", "name": "rev-folder", "state": "off"})["message"]
+
+    # where the choice already is, it is changed there; "on" takes the key away
+    app.post("/api/skills/state", {"profile": "work", "name": "rev-folder", "state": "off"})
+    assert json.loads(home.path(".claude-work/settings.local.json").read_text())["skillOverrides"] == {"review": "off"}
+    app.post("/api/skills/state", {"profile": "work", "name": "rev-folder", "state": "on"})
+    assert "skillOverrides" not in json.loads(home.path(".claude-work/settings.local.json").read_text())
+    assert state("work")["review"] == "on"
+
+    assert "Unknown state" in app.post_error("/api/skills/state", {"profile": "default", "name": "deploy", "state": "maybe"})
+    assert app.request("/api/skills/state", {"profile": "default", "name": "../x", "state": "off"})[0] == 400
+
+    app.restore_all()
+    assert home.snapshot() == before
 
 
 def test_mcp_servers_are_managed_and_undoable(home, app_factory):
