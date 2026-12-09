@@ -529,7 +529,16 @@ def load_settings(path):
         return data, None
     except ValueError as e:
         return {}, f"invalid JSON: {e}"
-EXTRA_PATH = [LAUNCHER_DIR, "/opt/homebrew/bin", "/usr/local/bin"]
+TOOL_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"]
+
+
+def extra_path():
+    """~/.local/bin and the folders Homebrew puts programs in. CC_PROFILES_TOOL_DIRS replaces the
+    Homebrew ones (as in install.sh): the tests set it empty, so a test server never finds, and never
+    runs, the real brew, uv or pipx of the computer the tests run on (`uninstall` would remove the
+    real cc-profiles)."""
+    dirs = os.environ.get("CC_PROFILES_TOOL_DIRS")
+    return [LAUNCHER_DIR] + (TOOL_DIRS if dirs is None else [d for d in dirs.split(":") if d])
 
 
 def tool_env():
@@ -537,7 +546,7 @@ def tool_env():
     started from a terminal that does not have them yet (e.g. right after installing)."""
     env = dict(os.environ)
     parts = env.get("PATH", "").split(":")
-    env["PATH"] = ":".join(parts + [p for p in EXTRA_PATH if p not in parts])
+    env["PATH"] = ":".join(parts + [p for p in extra_path() if p not in parts])
     return env
 
 

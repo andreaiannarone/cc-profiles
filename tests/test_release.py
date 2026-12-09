@@ -163,6 +163,7 @@ def test_dry_run_prints_every_step_and_changes_nothing(tmp_path):
         "$ git push origin v0.4.4",
         "$ gh run list --workflow release.yml --branch v0.4.4",
         "$ gh run watch '<run id>' --exit-status",
+        "$ gh run rerun '<run id>' --failed",
         "GET https://pypi.org/simple/cc-profiles/ (Cache-Control: no-cache)",
         "GET https://pypi.org/pypi/cc-profiles/0.4.4/json for the sdist URL and SHA-256",
         "$ gh api repos/andreaiannarone/homebrew-cc-profiles/contents/Formula/cc-profiles.rb --jq .sha",
@@ -279,6 +280,38 @@ def test_a_github_error_while_watching_the_release_run_is_not_the_end():
     with pytest.raises(release.ReleaseError, match="Could not follow the Release workflow"):
         rel.watch_run(41)
     assert ran.count("gh run watch 41 --exit-status --interval 15") == release.WATCH_TRIES
+
+
+def test_a_job_github_cancelled_in_the_release_run_is_started_again():
+    """GitHub cancels a job left in the queue (no macOS runner) and the whole run ends with failure:
+    when no job failed, the run is started again; a failed job still stops the release."""
+    mac = {"name": "Compile the Mac app", "conclusion": "cancelled"}
+    skipped = {"name": "Publish on PyPI", "conclusion": "skipped"}
+    assert release.job_problems([mac, skipped, {"name": "Build", "conclusion": "failure"}]) == (["Build"], ["Compile the Mac app"])
+
+    def answers(runs, jobs):
+        def answer(cmd):
+            if cmd[:2] != ["gh", "api"]:
+                return ""
+            return json.dumps({"jobs": jobs.pop(0)} if cmd[2].endswith("/jobs") else runs.pop(0))
+        return answer
+    failure, success = {"status": "completed", "conclusion": "failure"}, {"status": "completed", "conclusion": "success"}
+    rel, ran, out = scripted(answers([failure, success], [[mac, skipped]]))
+    rel.watch_run(41)
+    assert ran.count("gh run rerun 41 --failed") == 1 and "Cancelled by GitHub in the Release workflow" in out.getvalue()
+    assert ran.count("gh run watch 41 --exit-status --interval 15") == 2
+
+    rel, ran, _ = scripted(answers([failure] * 9, [[mac, skipped]] * 9))  # cancelled every time
+    with pytest.raises(release.ReleaseError, match="cancelled Compile the Mac app in the Release workflow 3 times"):
+        rel.watch_run(41)
+    assert ran.count("gh run rerun 41 --failed") == release.RUN_RERUNS
+
+    for jobs in ([mac, {"name": "Build", "conclusion": "failure"}], [skipped], "not json"):  # a real failure, or nothing to read
+        rel, ran, _ = scripted(lambda cmd, jobs=jobs: "" if cmd[:2] != ["gh", "api"] else json.dumps(failure)
+                               if not cmd[2].endswith("/jobs") else jobs if jobs == "not json" else json.dumps({"jobs": jobs}))
+        with pytest.raises(release.ReleaseError, match="ended with failure"):
+            rel.watch_run(41)
+        assert not any(c.startswith("gh run rerun") for c in ran)
 
 
 @pytest.mark.parametrize("prs,tagged,expected,missing", [

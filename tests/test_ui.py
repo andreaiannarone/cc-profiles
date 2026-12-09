@@ -25,8 +25,12 @@ def page_on_sandbox(tmp_path):
                    check=True, capture_output=True)
     fake_app = tmp_path / "cc-profiles-app"  # the Mac app's program, only copied (About → Add Mac app)
     fake_app.write_text("#!/bin/sh\n")
+    fake_gh = tmp_path / "gh"  # gh "installed": the test servers never see the computer's own
+    fake_gh.write_text("#!/bin/sh\nexit 1\n")
+    fake_gh.chmod(0o755)
     (root / "Applications" / "iTerm.app").mkdir(parents=True)  # Open in iTerm, without opening it
-    app = App(FakeHome(root), {"CC_PROFILES_APP_BINARY": str(fake_app), "CC_PROFILES_TERMINAL_DRYRUN": "1",
+    app = App(FakeHome(root), {"CC_PROFILES_APP_BINARY": str(fake_app), "CC_PROFILES_GH_BINARY": str(fake_gh),
+                               "CC_PROFILES_TERMINAL_DRYRUN": "1",
                                "CC_PROFILES_TERMINAL_PLATFORM": "darwin",
                                "CC_PROFILES_USAGE_URL": (root / ".sandbox-claude-ai-usage.json").as_uri()})
     errors = []
