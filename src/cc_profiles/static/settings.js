@@ -522,9 +522,10 @@ function setTheme(v) {
   document.documentElement.setAttribute("data-theme", v);
 }
 // A theme's preview, in its own colors: the CSS variables apply to any element with data-theme.
-// System shows Light and Dark side by side.
+// System shows Light and Dark side by side. Its "Aa" comes from the CSS, so it is not part of the
+// button's visible text, which must match its accessible name ("Theme Dark").
 const themeChip = k => k === "system" ? `<span class="tchips" aria-hidden="true">${themeChip("light")}${themeChip("dark")}</span>`
-  : `<span class="tchip" data-theme="${k}" aria-hidden="true"><i></i>Aa</span>`;
+  : `<span class="tchip" data-theme="${k}" aria-hidden="true"><i></i></span>`;
 const THEME_CHECK = `<svg class="tck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
 // The picker in the About panel: a button with the current theme, and a menu of them all, grouped
 // (System, then the light and the dark ones), each with its preview and a check on the current one.

@@ -443,6 +443,7 @@ ul.wn { margin: 0 0 6px; padding-left: 18px; } ul.wn li { margin: 3px 0; line-he
 .tchip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px;
   background: var(--panel); color: var(--text); font-size: 11.5px; font-weight: 600; line-height: 1; flex: none; }
 .tchip i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.tchip::after { content: "Aa"; }  /* not text of the page: the button's visible text stays its name */
 .tchips { display: inline-flex; flex: none; }
 .tchips .tchip + .tchip { margin-left: -5px; }
 .upd .dl { min-width: 84px; }  /* Display: the pickers in one column */

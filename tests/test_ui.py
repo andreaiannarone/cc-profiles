@@ -74,7 +74,7 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     page.wait_for_selector("#upd-check", timeout=15000)
     assert page.get_attribute("html", "data-theme") == "dark"  # dark until another choice
     # the theme is picked in the About panel: a button with the current one, and a menu of them all
-    assert page.inner_text("#ab-theme-btn") == "Aa\nDark" and page.is_hidden("#ab-theme .tmenu")
+    assert page.inner_text("#ab-theme-btn") == "Dark" and page.is_hidden("#ab-theme .tmenu")
     page.click("#ab-theme-btn")
     assert page.get_attribute("#ab-theme-btn", "aria-expanded") == "true"
     names = "els => els.map(e => e.textContent.trim())"
@@ -89,7 +89,7 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     page.keyboard.press("ArrowDown")  # Monokai
     page.keyboard.press("Enter")
     assert page.get_attribute("html", "data-theme") == "monokai" and page.is_hidden("#ab-theme .tmenu")
-    assert page.evaluate("document.activeElement.id") == "ab-theme-btn" and page.inner_text("#ab-theme-btn") == "Aa\nMonokai"
+    assert page.evaluate("document.activeElement.id") == "ab-theme-btn" and page.inner_text("#ab-theme-btn") == "Monokai"
     assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(30, 31, 28)"
     page.click("#ab-theme-btn")
     page.keyboard.press("Escape")  # closes the menu, not the About panel
