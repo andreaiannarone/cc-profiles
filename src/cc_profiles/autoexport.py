@@ -153,13 +153,16 @@ def auto_export_loop():
 
 
 def export_status():
+    # "running" before the state: an export finishing in between then says "running" with the
+    # old results, and the page asks again; the other way round it said "done" with the old ones
+    running, profile = _now["running"], _now["profile"]
     state = read_json(STATE_FILE, {}) or {}
     e, last = every(), state.get("last")
     labels = {p["id"]: p["label"] for p in profiles()}
     results = [dict(r, id=pid, label=labels.get(pid, pid), file=os.path.basename(r["file"]) if r.get("file") else "")
                for pid, r in (state.get("results") or {}).items() if pid in labels]
     return {"every": e, "dir": pretty(export_dir()), "icloud": export_dir().startswith(ICLOUD), "keep": KEEP,
-            "running": _now["running"], "profile": _now["profile"], "last": last,
+            "running": running, "profile": profile, "last": last,
             "next": (last or time.time()) + EVERY[e] if e and last else None, "results": results,
             "error": state.get("error") or "", "error_at": state.get("error_at")}
 

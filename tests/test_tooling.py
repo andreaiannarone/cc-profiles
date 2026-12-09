@@ -216,12 +216,12 @@ def test_pre_commit_hook_refuses_a_commit_while_a_test_fails(tmp_path):
 def test_free_ports_are_never_handed_out_twice():
     """A port given to one test must not reach another worker's server: a test that stops
     whatever cc-profiles runs on its port would stop that server (see free_port)."""
-    from conftest import PORT_BASE, PORT_SPAN, free_port
-    worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").lstrip("gw") or 0)
+    from conftest import PORT_BASE, PORT_ROOM, free_port, port_range
     ports = [free_port() for _ in range(20)]
     assert len(set(ports)) == 20
-    start = PORT_BASE + worker % 24 * PORT_SPAN
-    assert all(start <= p < start + PORT_SPAN for p in ports)
+    start, span = port_range()
+    assert all(start <= p < start + span for p in ports)
+    assert PORT_BASE <= start and start + span <= PORT_BASE + PORT_ROOM  # never another worker's
 
 
 def test_logo_files_are_drawn_from_the_mascot():

@@ -83,15 +83,23 @@ def san(path):
 # With bind(0) a port given to one test could go, once released, to another worker's
 # server; a test that runs `cc-profiles stop` or `uninstall --port` on a port where it
 # expects nothing then stopped that server in the middle of its test (connection reset).
-PORT_BASE, PORT_SPAN, PORT_RANGES = 20000, 500, 24
+# The room is shared out by the number of workers, so even -n 32 gives each its own ports.
+PORT_BASE, PORT_ROOM, PORT_SPAN = 20000, 12000, 500
 _ports = {"next": 0}
 
 
-def free_port():
+def port_range():
+    """(first port, how many) of this worker's ports."""
     worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").lstrip("gw") or 0)
-    start = PORT_BASE + (worker % PORT_RANGES) * PORT_SPAN
-    for _ in range(PORT_SPAN):
-        port = start + _ports["next"] % PORT_SPAN
+    workers = max(1, int(os.environ.get("PYTEST_XDIST_WORKER_COUNT") or 1))
+    span = min(PORT_SPAN, PORT_ROOM // workers)
+    return PORT_BASE + worker * span, span
+
+
+def free_port():
+    start, span = port_range()
+    for _ in range(span):
+        port = start + _ports["next"] % span
         _ports["next"] += 1
         with socket.socket() as s:
             try:
@@ -99,7 +107,7 @@ def free_port():
             except OSError:  # taken by something else on the machine
                 continue
             return port
-    raise RuntimeError(f"no free port in {start}-{start + PORT_SPAN - 1}")
+    raise RuntimeError(f"no free port in {start}-{start + span - 1}")
 
 
 class FakeHome:
