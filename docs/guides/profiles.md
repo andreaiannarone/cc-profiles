@@ -105,7 +105,7 @@ Add one with **New profile** → **On another computer (SSH)**, or with **Add re
 - **Host**: a `Host` of `~/.ssh/config` (the menu lists them) or `user@host`.
 - **Command**, `claude-station` by default: the command it adds to `~/.local/bin`.
 
-Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it.
+Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it. Each computer of yours has a session of its own there, named after it (`claude-macbook-pro`: on a Mac the name of System Settings → General → Sharing, elsewhere the host name), so a laptop and a desktop that reach the same machine work side by side instead of sharing one screen. The Profiles tab shows the session's name next to the remote machine; to pick up from another computer what you started on the first, attach to it there: `tmux attach -t claude-macbook-pro`. Two computers with the same name share one session: give one of them another name.
 
 When the connection fails, the command says so in words after ssh's own message: a computer that is off or out of reach fails after 10 seconds with *Could not reach <host>*, pointing to **Check**; *Claude Code was not found* when it signed in but `claude` is not there. Questions ssh asks in a terminal (a password, a passphrase, *continue connecting (yes/no)?* the first time) are asked as usual: answer them there.
 
@@ -116,7 +116,7 @@ Images pasted into the terminal (Ctrl+V) do not reach the other computer: Claude
 
 It copies them with `scp` to `~/.cache/cc-profiles-images` on the other computer (a folder only you can read, emptied of files older than a week), prints their paths there and puts them in the clipboard: paste them into Claude Code (⌘V) and ask about them.
 
-**Check** signs in without asking anything (`ssh -o BatchMode=yes`) and says whether the computer answered, and whether `claude` and `tmux` are installed there.
+**Check** signs in without asking anything (`ssh -o BatchMode=yes`) and says whether the computer answered, and whether `claude` and `tmux` are installed there. The commands run through your login shell there, which can be `sh`, `bash`, `zsh` or `fish` (3.0 or newer).
 
 What it needs:
 

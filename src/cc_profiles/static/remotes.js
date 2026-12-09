@@ -8,13 +8,13 @@ function remotesHtml() {
   if (!x) return "";
   const row = r => `<div class="prow"><div class="txt">
       <div class="t">${esc(r.label)} <span class="badge b-none">remote</span></div>
-      <div class="m"><code>${esc(r.command)}</code> · <code title="Sends the image you copied, or the files you name, to ${esc(r.host)}, and puts its path there in the clipboard">${esc(r.paste)}</code> · <code>ssh ${esc(r.host)}</code>${r.launcher_ok ? "" : ` · <span class="issue">its commands are missing in ${esc(x.launcher_dir)}: remove it and add it again</span>`}</div>
+      <div class="m"><code>${esc(r.command)}</code> · <code title="Sends the image you copied, or the files you name, to ${esc(r.host)}, and puts its path there in the clipboard">${esc(r.paste)}</code> · <code>ssh ${esc(r.host)}</code> · <span title="The tmux session of this computer there: tmux attach -t ${esc(r.session)} picks it up from another one">tmux session <code>${esc(r.session)}</code></span>${r.launcher_ok ? "" : ` · <span class="issue">its commands are missing in ${esc(x.launcher_dir)}: remove it and add it again</span>`}</div>
       <div class="acct none" data-rcheck-out="${esc(r.id)}" hidden></div></div>
     <div class="acts"><button class="btn small" data-rcheck="${esc(r.id)}">Check</button>
       <button class="btn small" data-ropen="${esc(r.id)}">Open in terminal</button>
       <button class="btn small danger" data-rdel="${esc(r.id)}">Remove…</button></div></div>`;
   return `<div class="ext-head"><h2 class="section-title" style="margin:0">Remote machines</h2>
-      <span class="hint">Claude Code on another computer, through ssh: it works on that computer's files, with its own sign-in. It runs inside tmux when the computer has it, so a dropped connection does not stop it. Pasted images stay here: <code>…-paste</code> sends the one you copied, and puts its path there in the clipboard.</span>
+      <span class="hint">Claude Code on another computer, through ssh: it works on that computer's files, with its own sign-in. It runs inside tmux when the computer has it, so a dropped connection does not stop it; each of your computers gets a session of its own there. Pasted images stay here: <code>…-paste</code> sends the one you copied, and puts its path there in the clipboard.</span>
       <button class="btn" id="r-add">Add remote machine…</button></div>
     ${x.remotes.length ? `<div class="table">${x.remotes.map(row).join("")}</div>` : ""}`;
 }
@@ -35,6 +35,8 @@ function wireRemotes() {
     finally { b.disabled = false; }
     if (!r.reach) {
       out.className = "acct"; out.innerHTML = `<span class="badge b-warn">not reached</span> ${esc(r.error)}${r.hint ? `<br>${esc(r.hint)}` : ""}`;
+    } else if (r.error) {
+      out.className = "acct"; out.innerHTML = `<span class="badge b-warn">check failed</span> ${esc(r.error)}`;
     } else if (!r.claude) {
       out.className = "acct"; out.innerHTML = `<span class="badge b-warn">no Claude Code</span> Reached, but <code>claude</code> is not installed there: install it with <code>curl -fsSL https://claude.ai/install.sh | bash</code>.`;
     } else {

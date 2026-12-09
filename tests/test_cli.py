@@ -446,6 +446,7 @@ def test_starting_it_again_opens_the_running_one(home, app_factory, monkeypatch)
     monkeypatch.setattr(CLI, "ensure_command", lambda: ([], None))  # this process's paths are the real home's
     monkeypatch.setattr(CLI, "ensure_app", lambda: ([], None))
     monkeypatch.setattr(CLI.linuxapp, "ensure_app", lambda: ([], None))
+    monkeypatch.setattr(CLI, "ensure_remotes", lambda: ([], None))  # it reads config.json: the real home's here
     monkeypatch.setattr(CLI.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
     monkeypatch.setattr(CLI.signal, "signal", lambda *a: None)
     with pytest.raises(SystemExit) as e:
