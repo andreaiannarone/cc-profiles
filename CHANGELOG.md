@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-09
+
 ### Changed
 - About → **Theme** is a menu with a preview of each theme in its own colors (System shows Light and Dark side by side) and a check on the current one, instead of three buttons. The selects next to it are now as tall.
 
@@ -616,7 +618,8 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
-[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.4...HEAD
+[0.9.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.0...v0.9.1
