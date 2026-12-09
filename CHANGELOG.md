@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-09
+
 ### Changed
 - Remote machines: each computer that reaches the same machine gets a tmux session of its own there, named after it (`claude-macbook-pro`), so two computers work side by side instead of sharing one screen. The commands already added are updated at start; the session they shared goes to the first computer that connects again, with its conversation, unless someone is in it.
 
@@ -611,7 +613,8 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
-[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.9...v0.9.0

@@ -3,6 +3,14 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.9.3] - 2026-12-09
+
+**Changed**
+- Remote machines: each computer that reaches the same machine gets a tmux session of its own there, named after it (`claude-macbook-pro`), so two computers work side by side instead of sharing one screen. The commands already added are updated at start; the session they shared goes to the first computer that connects again, with its conversation, unless someone is in it.
+
+**Fixed**
+- Remote machines: a computer whose login shell is fish now starts Claude Code, and **Check** says when the shell there could not run instead of answering that all is well.
+
 ## [0.9.2] - 2026-12-09
 
 **Fixed**
@@ -603,6 +611,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.9.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.9...v0.9.0
