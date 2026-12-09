@@ -40,6 +40,11 @@ USER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # GitHub user names
 TOKEN_LINE = re.compile(r"^\s*[A-Za-z_]*token[A-Za-z_]*\s*:", re.I)
 
 
+def gh_binary():
+    """The GitHub CLI, or None. CC_PROFILES_GH_BINARY: a fake gh in tests, never the computer's."""
+    return os.environ.get("CC_PROFILES_GH_BINARY") or find_tool("gh")
+
+
 def gh_default_dir():
     xdg = os.environ.get("XDG_CONFIG_HOME")
     return os.path.join(xdg, "gh") if xdg else os.path.join(HOME, ".config", "gh")
@@ -454,7 +459,7 @@ def github_state():
                      "users": users, "set_up": set_up(p), "shared": shares_settings(p), "default": is_default(p),
                      "name": env.get(GIT_ENV["name"][0], ""), "email": env.get(GIT_ENV["email"][0], ""),
                      "suggest": suggested_identity(p), "renamed": renamed_to(used_folder(p)), **profile_ssh(p)})
-    return {"gh": bool(find_tool("gh")), "git_uses_gh": git_uses_gh(), "accounts": known_users(), "profiles": rows,
+    return {"gh": bool(gh_binary()), "git_uses_gh": git_uses_gh(), "accounts": known_users(), "profiles": rows,
             "ssh_keys": ssh_keys(), "ssh_dir": pretty(ssh_dir()),
             "account_list": account_list(), "accounts_dir": pretty(accounts_folder())}
 
@@ -569,7 +574,7 @@ def token_owner(folder):
     10 minutes); None without gh, offline or signed out. CC_PROFILES_GH_CHECK=0 turns it off (tests)."""
     if os.environ.get("CC_PROFILES_GH_CHECK") == "0" or not gh_user(folder):
         return None
-    gh = os.environ.get("CC_PROFILES_GH_BINARY") or find_tool("gh")  # tests: a fake gh, not the runner's
+    gh = gh_binary()
     if not gh:
         return None
     key, sig = folder, file_sig(os.path.join(folder, "hosts.yml"))

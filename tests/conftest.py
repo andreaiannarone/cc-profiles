@@ -65,6 +65,7 @@ def child_env(env):
     env.setdefault("CC_PROFILES_LINUX_APP", "0")  # the Linux app only in tests that ask for it (1), on any system
     env.setdefault("CC_PROFILES_GITHUB_API", "http://127.0.0.1:9")  # never GitHub's API: offline, refused at once
     env.setdefault("CC_PROFILES_GH_CHECK", "0")  # never the real gh: it would ask GitHub with the real keychain
+    env.setdefault("CC_PROFILES_TOOL_DIRS", "")  # never the real brew, uv or pipx of /opt/homebrew/bin: `uninstall` would run them
     if os.environ.get("COVERAGE_PROCESS_START"):
         env["COVERAGE_PROCESS_START"] = os.environ["COVERAGE_PROCESS_START"]
         # data next to the config, never in the process's working folder (often a fake home):
