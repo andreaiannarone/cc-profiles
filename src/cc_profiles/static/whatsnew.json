@@ -1,6 +1,24 @@
 {
  "releases": [
   {
+   "version": "0.9.3",
+   "date": "2026-12-09",
+   "sections": [
+    {
+     "title": "Changed",
+     "items": [
+      "Remote machines: each computer that reaches the same machine gets a tmux session of its own there, named after it (`claude-macbook-pro`), so two computers work side by side instead of sharing one screen. The commands already added are updated at start; the session they shared goes to the first computer that connects again, with its conversation, unless someone is in it."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "Remote machines: a computer whose login shell is fish now starts Claude Code, and **Check** says when the shell there could not run instead of answering that all is well."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.9.2",
    "date": "2026-12-09",
    "sections": [
@@ -147,18 +165,6 @@
      "items": [
       "**Claude Code plugin**: the plugin no longer lists install commands, which the plugin directory refuses because they install the latest version unchecked. `/cc-profiles:open` and the plugin's description point to the install page instead; `/cc-profiles` keeps the commands.",
       "**Projects linked through a whole `projects/` folder**: when a profile's `projects/` (or `history.jsonl`) is a link to another profile's, made outside cc-profiles, the two profiles use one folder. The Projects tab no longer reports those projects as \"also in…, but belongs to…\" and shows \"same folder as…\" instead. **Move** refuses and names the link. Before, it set every conversation aside in the backup as a clash with itself, and they disappeared from Claude Code until restored. Deleting such a project in one profile is refused (it would go from both). Deleting the profile merges nothing onto itself, and a profile whose folders another links to is not deleted."
-     ]
-    }
-   ]
-  },
-  {
-   "version": "0.8.3",
-   "date": "2026-11-22",
-   "sections": [
-    {
-     "title": "Added",
-     "items": [
-      "**Linux app**: on Linux with a desktop, cc-profiles adds itself to the applications menu, with its icon, the first time it starts (or with `cc-profiles install-app`, or **Add to applications menu** in About). Clicking it starts cc-profiles if needed and shows the page in a window of its own, through Chrome, Chromium, Edge, Brave or Vivaldi in app mode, else the default browser. `cc-profiles uninstall` removes it."
      ]
     }
    ]
