@@ -105,7 +105,7 @@ Add one with **New profile** → **On another computer (SSH)**, or with **Add re
 - **Host**: a `Host` of `~/.ssh/config` (the menu lists them) or `user@host`.
 - **Command**, `claude-station` by default: the command it adds to `~/.local/bin`.
 
-Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it.
+Typing that command in a terminal, or clicking **Open in terminal**, signs in to the computer with `ssh` and starts `claude` there in a login shell, so the `PATH` of your shell there applies. When the computer has `tmux`, Claude Code runs inside it: a dropped connection or a closed window leaves the session running, and the next start goes back into it. Each computer of yours has a session of its own there, named after it (`claude-macbook-pro`), so a laptop and a desktop that reach the same machine work side by side instead of sharing one screen. To pick up from another computer what you started on the first, attach to its session there: `tmux attach -t claude-macbook-pro`.
 
 When the connection fails, the command says so in words after ssh's own message: a computer that is off or out of reach fails after 10 seconds with *Could not reach <host>*, pointing to **Check**; *Claude Code was not found* when it signed in but `claude` is not there. Questions ssh asks in a terminal (a password, a passphrase, *continue connecting (yes/no)?* the first time) are asked as usual: answer them there.
 

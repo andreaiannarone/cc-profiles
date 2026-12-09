@@ -10,6 +10,8 @@ import subprocess
 
 from helpers import basic_home
 
+from cc_profiles.remotes import session_name
+
 FAKE_SSH = """#!/bin/sh
 # a fake ssh: records its arguments; host "down" fails like a refused key, the others have claude
 printf '%s\\n' "$@" > "$(dirname "$0")/ssh-args"
@@ -80,7 +82,17 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     (remote_bin / "tmux").chmod(0o755)
     out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
                          env={"SHELL": "/bin/sh", "PATH": str(remote_bin), "HOME": str(home.path("remote-home"))})
-    assert "tmux new-session -A -s claude claude" in out.stdout  # back into the same session next time
+    # back into the same session next time: this computer's own, so two computers work side by side
+    me = session_name()
+    assert me.startswith("claude-") and me != "claude"
+    assert f"tmux new-session -A -s {me} claude" in out.stdout
+    assert f"tmux has-session -t ={me}" in out.stdout and "rename-session" not in out.stdout
+    # with no session of its own yet, it takes the one every computer shared before 0.9.3
+    (remote_bin / "tmux").write_text('#!/bin/sh\necho "tmux $*"\n[ "$1" != has-session ]\n')
+    out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
+                         env={"SHELL": "/bin/sh", "PATH": str(remote_bin), "HOME": str(home.path("remote-home"))})
+    assert f"tmux rename-session -t =claude {me}" in out.stdout
+    assert f"tmux new-session -A -s {me} claude" in out.stdout
     shutil.rmtree(remote_bin)
     shutil.rmtree(home.path("remote-home"), ignore_errors=True)
 
@@ -184,3 +196,29 @@ def test_a_command_that_is_not_ours_is_never_replaced(home, app_factory):
     assert "already exists" in err
     assert home.path(".local/bin/claude-box").read_text() == "#!/bin/sh\necho mine\n"
     assert "remotes" not in json.loads(home.path(".cc-profiles/config.json").read_text())
+
+
+def test_the_commands_follow_the_current_script_at_start(home, app_factory):
+    """A remote command written by an older version (one tmux session for every computer) is
+    rewritten when the server starts; one that is not ours, or already current, is left alone."""
+    basic_home(home)
+    ssh = fake_ssh(home)
+    before = home.snapshot()
+    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh))
+    app.post("/api/remotes/add", {"label": "Station", "host": "station", "command": "claude-station"})
+    launcher, paste = home.path(".local/bin/claude-station"), home.path(".local/bin/claude-station-paste")
+    current, current_paste = launcher.read_text(), paste.read_text()
+    me = session_name()
+    assert f"-s {me} claude" in current
+    launcher.write_text(current.replace(me, "claude"))  # as 0.9.2 wrote it
+    app.stop()
+
+    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh))
+    assert launcher.read_text() == current and paste.read_text() == current_paste
+    assert app.get("/api/backups")[0]["title"] == "Update the remote machines' commands"
+    app.stop()
+    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh))  # nothing to do: no new backup
+    assert app.get("/api/backups")[0]["title"] == "Update the remote machines' commands"
+    assert len(app.get("/api/backups")) == 2
+    app.restore_all()
+    assert home.snapshot() == before

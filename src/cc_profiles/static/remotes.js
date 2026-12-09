@@ -14,7 +14,7 @@ function remotesHtml() {
       <button class="btn small" data-ropen="${esc(r.id)}">Open in terminal</button>
       <button class="btn small danger" data-rdel="${esc(r.id)}">Remove…</button></div></div>`;
   return `<div class="ext-head"><h2 class="section-title" style="margin:0">Remote machines</h2>
-      <span class="hint">Claude Code on another computer, through ssh: it works on that computer's files, with its own sign-in. It runs inside tmux when the computer has it, so a dropped connection does not stop it. Pasted images stay here: <code>…-paste</code> sends the one you copied, and puts its path there in the clipboard.</span>
+      <span class="hint">Claude Code on another computer, through ssh: it works on that computer's files, with its own sign-in. It runs inside tmux when the computer has it, so a dropped connection does not stop it; each of your computers gets a session of its own there. Pasted images stay here: <code>…-paste</code> sends the one you copied, and puts its path there in the clipboard.</span>
       <button class="btn" id="r-add">Add remote machine…</button></div>
     ${x.remotes.length ? `<div class="table">${x.remotes.map(row).join("")}</div>` : ""}`;
 }

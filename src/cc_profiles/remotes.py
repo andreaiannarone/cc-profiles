@@ -6,6 +6,7 @@ import glob
 import os
 import re
 import shlex
+import socket
 import subprocess
 
 from .core import (CONFIG_FILE, HOME, LAUNCHER_DIR, LAUNCHER_MARK, ApiError, Backup, check_label, find_tool,
@@ -18,17 +19,36 @@ from .terminal import open_script
 # ---------------------------------------------------------------------------
 # A remote is a command, like a profile's launcher, that signs in to another computer with ssh
 # and starts Claude Code there, inside tmux when it is installed: a dropped connection leaves the
-# session running, and the next start goes back into it. Claude Code works on that computer's
+# session running, and the next start goes back into it. Each computer has a tmux session of its
+# own there (claude-<this computer's name>), so two computers reaching the same one work side by
+# side instead of sharing one screen. Claude Code works on that computer's
 # files, with its own sign-in: nothing is copied between the two, and cc-profiles keeps only the
 # name, the host and the command (the "remotes" key of config.json), plus the launcher in
 # ~/.local/bin with LAUNCHER_MARK. The host is a name from ~/.ssh/config or [user@]host: never an
 # option for ssh (no leading dash), and always passed after `--`.
 HOST = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.@-]{0,120}")
-SESSION = "claude"  # the tmux session on the remote computer
-# Runs on the remote computer in a login, interactive shell (where ~/.local/bin and the rest of the
-# PATH are set: a plain `ssh host cmd` often does not find claude).
-REMOTE = (f"if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s {SESSION} claude; "
-          "else exec claude; fi")
+LEGACY_SESSION = "claude"  # before 0.9.3, the one tmux session every computer shared
+
+
+def session_name():
+    """The tmux session of this computer on the remote one: claude-<host name>, without the domain;
+    letters, digits, - and _ only (tmux refuses . and :)."""
+    name = re.sub(r"[^a-z0-9_-]+", "-", socket.gethostname().split(".")[0].lower()).strip("-")[:40]
+    return f"claude-{name}" if name else LEGACY_SESSION
+
+
+def remote_shell(session):
+    """Runs on the remote computer in a login, interactive shell (where ~/.local/bin and the rest of
+    the PATH are set: a plain `ssh host cmd` often does not find claude). The session that every
+    computer shared before 0.9.3 becomes the one of the first computer to come back, so the
+    conversation running in it is not left behind."""
+    s, old = session, LEGACY_SESSION
+    adopt = (f"tmux has-session -t ={s} 2>/dev/null || tmux rename-session -t ={old} {s} 2>/dev/null; "
+             if s != old else "")
+    return (f"if command -v tmux >/dev/null 2>&1; then {adopt}exec tmux new-session -A -s {s} claude; "
+            "else exec claude; fi")
+
+
 CHECK = "command -v claude || echo 'claude: missing'; command -v tmux || echo 'tmux: missing'"
 
 
@@ -48,7 +68,7 @@ def ssh_run(host, label):
     """Shell lines that start Claude Code on host and, when that fails, say why in words. ssh exits with
     255 for its own failures (host, network, sign-in); 127 is the remote shell not finding claude."""
     q = shlex.quote(host)
-    return (f"ssh -o ConnectTimeout={TIMEOUT} -t -- {q} {shlex.quote(remote_command(REMOTE))}\n"
+    return (f"ssh -o ConnectTimeout={TIMEOUT} -t -- {q} {shlex.quote(remote_command(remote_shell(session_name())))}\n"
             "code=$?\n"
             'if [ "$code" -eq 255 ]; then\n'
             f"  echo {shlex.quote(f'Could not reach {host}. In cc-profiles, Profiles → Remote machines → {label} → Check says what is wrong.')} >&2\n"
@@ -225,6 +245,27 @@ def op_remote_delete(rid):
         cfg.pop("remotes")
     write_json(CONFIG_FILE, cfg)
     return {"message": f"Removed {r['label']}. Nothing changed on {r['host']}.", "backup": bk.close()}
+
+
+def ensure_remotes():
+    """At start: the remote machines' commands follow the current script (after an update, or when this
+    computer's name changed). Only ours, only when they differ. Returns (lines, backup)."""
+    todo = []
+    for r in remotes():
+        for command, script in ((r["command"], remote_script(r["host"], r["label"])),
+                                (paste_command(r["command"]), paste_script(r["host"], r["label"]))):
+            p = launcher_path(command)
+            if not is_our_launcher(p):
+                continue  # missing or not ours: the Profiles tab says so, never written here
+            with open(p, errors="replace") as f:
+                if f.read() != script:
+                    todo.append((command, script))
+    if not todo:
+        return [], None
+    bk = Backup("remote-update", "Update the remote machines' commands")
+    for command, script in todo:
+        write_launcher(command, "", "", bk, script=script)
+    return [f"updated {', '.join(c for c, _ in todo)}"], bk.close()
 
 
 def op_remote_open(rid):

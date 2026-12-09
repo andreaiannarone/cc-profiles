@@ -22,6 +22,7 @@ from .github import ensure_gh_folders, ensure_identities
 from . import linuxapp
 from .macapp import app_for, ensure_app, install_app, set_app_off
 from .projects import list_projects
+from .remotes import ensure_remotes
 from .search import warm_search
 from .usage import warm_usage
 from .updater import auto_check
@@ -169,6 +170,13 @@ def serve(port, open_browser):
     except Exception as e:  # never a reason not to start
         core.abort_open_backups(str(e))
         print(f"Could not add or update the applications menu entry: {e}. Run: cc-profiles install-app")
+    try:  # the remote machines' commands follow the current version and this computer's name
+        lines, backup = ensure_remotes()
+        if lines:
+            print("Remote machines: " + "; ".join(lines) + f" (backup {pretty(backup)})")
+    except Exception as e:  # never a reason not to start
+        core.abort_open_backups(str(e))
+        print(f"Could not update the remote machines' commands: {e}")
     cleanup_backups()
     threading.Thread(target=cleanup_daily, daemon=True).start()
     threading.Thread(target=update_daily, daemon=True).start()
