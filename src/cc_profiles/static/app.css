@@ -424,9 +424,10 @@ ul.wn { margin: 0 0 6px; padding-left: 18px; } ul.wn li { margin: 3px 0; line-he
 .upd .newver { color: var(--accent); }  /* the version Update installs; --logo is too light for text */
 /* Theme picker (About): a button with the current theme's preview, and a menu of every theme */
 .tpick { position: relative; }
-.tbtn { display: inline-flex; align-items: center; gap: 8px; min-width: 210px; padding: 3px 8px 3px 4px; border: 1px solid var(--line);
+.tbtn { display: inline-flex; align-items: center; gap: 8px; min-width: 210px; height: 30px; padding: 0 8px 0 4px; border: 1px solid var(--faint);
   border-radius: 8px; background: var(--field); cursor: pointer; }
-.tbtn:hover { border-color: var(--faint); }
+.tbtn:hover { border-color: var(--muted); }  /* a field like the selects: same border, same hover */
+.drawer .upd select { height: 30px; padding-top: 0; padding-bottom: 0; }  /* as tall as the theme picker next to them */
 .tbtn .tname { flex: 1; text-align: left; }
 .tchev { width: 14px; height: 14px; color: var(--muted); flex: none; }
 .tmenu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; min-width: 250px; padding: 6px; background: var(--panel);
