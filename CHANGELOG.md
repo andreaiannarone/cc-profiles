@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- About → **Theme** is a menu with a preview of each theme, grouped into System, light and dark, and four new themes: **Catppuccin Latte**, **Solarized Light** and **Vellum** (warm paper) among the light ones, **Monokai** among the dark ones. Their colors are adjusted where needed so every text keeps a contrast of at least 4.5:1.
+
 ## [0.9.3] - 2026-12-09
 
 ### Changed

@@ -54,7 +54,7 @@ On macOS the cc-profiles card also says whether the [Mac app](../mac-app.md) is 
 
 The **cc-profiles settings** card holds the app's own choices:
 
-- **Theme**: **Dark** (the default), **Light**, or **System**, which follows your computer's appearance and switches with it. Kept in your browser.
+- **Theme**: a menu with a preview of each theme. **System** follows your computer's appearance and switches with it; the light themes are **Light**, **Catppuccin Latte**, **Solarized Light** and **Vellum** (warm paper); the dark ones **Dark** (the default) and **Monokai**. Kept in your browser.
 - **Plan limits**: whether the bars show how much is used or how much is left. Kept in your browser.
 - **Warn at** and **Then go on in**: when a plan limit counts as near, and which account's profile to suggest then. See [Near the limit](profiles.md#near-the-limit-the-profile-to-go-on-in).
 - **Open projects in**: the terminal **Open in Terminal** uses, when more than one is installed.
