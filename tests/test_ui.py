@@ -73,12 +73,35 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     page.click("#about-btn")
     page.wait_for_selector("#upd-check", timeout=15000)
     assert page.get_attribute("html", "data-theme") == "dark"  # dark until another choice
-    assert page.get_attribute('#ab-theme [data-theme-set="dark"]', "aria-pressed") == "true"
-    page.click('#ab-theme [data-theme-set="light"]')  # the theme is picked in the About panel
-    assert page.get_attribute("html", "data-theme") == "light"
-    assert page.get_attribute('#ab-theme [data-theme-set="light"]', "aria-pressed") == "true"
-    assert page.eval_on_selector_all("#ab-theme [data-theme-set]", "bs => bs.map(b => b.textContent)") == ["Dark", "Light", "System"]
+    # the theme is picked in the About panel: a button with the current one, and a menu of them all
+    assert page.inner_text("#ab-theme-btn") == "Dark" and page.is_hidden("#ab-theme .tmenu")
+    page.click("#ab-theme-btn")
+    assert page.get_attribute("#ab-theme-btn", "aria-expanded") == "true"
+    names = "els => els.map(e => e.textContent.trim())"
+    assert page.eval_on_selector_all("#ab-theme [role=menuitemradio] .tlab", names) == ["System", "Light", "Dark"]
+    assert page.evaluate("document.activeElement.dataset.themeSet") == "dark"  # the current one has the focus
+    assert page.get_attribute('#ab-theme [data-theme-set="dark"]', "aria-checked") == "true"
+    # each preview shows its theme's own colors, whatever the page's
+    chip = "k => getComputedStyle(document.querySelector(`#ab-theme .tmenu .tchip[data-theme='${k}']`)).backgroundColor"
+    assert page.evaluate(chip, "light") == "rgb(255, 255, 255)" and page.evaluate(chip, "dark") == "rgb(17, 21, 26)"
+    page.keyboard.press("ArrowUp")  # Light
+    page.keyboard.press("Enter")
+    assert page.get_attribute("html", "data-theme") == "light" and page.is_hidden("#ab-theme .tmenu")
+    assert page.evaluate("document.activeElement.id") == "ab-theme-btn" and page.inner_text("#ab-theme-btn") == "Light"
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 248, 250)"
+    page.click("#ab-theme-btn")
+    page.keyboard.press("Escape")  # closes the menu, not the About panel
+    assert page.is_hidden("#ab-theme .tmenu") and page.is_visible(".drawer")
+    page.click("#ab-theme-btn")
+    page.click('#ab-theme [data-theme-set="dark"]')
+    assert page.get_attribute("html", "data-theme") == "dark"
+    assert page.get_attribute('#ab-theme [data-theme-set="dark"]', "aria-checked") == "true"
+    assert page.get_attribute('#ab-theme [data-theme-set="light"]', "aria-checked") == "false"
+    page.click("#ab-theme-btn")
+    page.click(".drawer h2")  # a click elsewhere closes it
+    assert page.is_hidden("#ab-theme .tmenu")
     # System follows the system's appearance, live (prefers-color-scheme)
+    page.click("#ab-theme-btn")
     page.click('#ab-theme [data-theme-set="system"]')
     assert page.get_attribute("html", "data-theme") == "system"
     bg = lambda: page.evaluate("getComputedStyle(document.body).backgroundColor")
@@ -89,6 +112,7 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     reload(page, errors)
     assert page.get_attribute("html", "data-theme") == "system"  # kept, and set before the page draws
     page.click("#about-btn")
+    page.click("#ab-theme-btn")
     page.click('#ab-theme [data-theme-set="dark"]')
     assert page.get_attribute("html", "data-theme") == "dark"
     assert "cc-profiles" in page.inner_text(".drawer")
@@ -261,7 +285,10 @@ def test_no_serious_accessibility_violations(page_on_sandbox, theme):
     # the panel slides in fading from transparent: measure contrast once it has landed
     page.wait_for_function("() => document.querySelector('.drawer').getAnimations().every(a => a.playState === 'finished')")
     found["about panel"] = axe_violations(page)
-    page.keyboard.press("Escape")
+    page.click("#ab-theme-btn")
+    found["theme menu"] = axe_violations(page)
+    page.keyboard.press("Escape")  # the menu
+    page.keyboard.press("Escape")  # the panel
     page.set_viewport_size({"width": 375, "height": 800})
     page.wait_for_selector("#tabs-more")  # the row has made room for the More menu
     open_tab(page, "health")

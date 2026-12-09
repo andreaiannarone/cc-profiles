@@ -505,23 +505,65 @@ function bindKeys() {
 
 // ---------- theme ----------
 // Dark unless another is picked: data-theme on <html>, which the CSS variables and the script in
-// <head> read. "system" is neither light nor dark, so the CSS follows prefers-color-scheme: the
-// system's appearance, live. The choice is kept in localStorage, per browser.
-const THEMES = [["dark", "Dark"], ["light", "Light"], ["system", "System"]];
-const themeName = v => v === "light" || v === "system" ? v : "dark";
+// <head> read (it holds the same list of ids: keep them in step). "system" is neither light nor dark,
+// so the CSS follows prefers-color-scheme: the system's appearance, live. The choice is kept in
+// localStorage, per browser.
+const THEMES = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];
+const themeName = v => THEMES.some(([k]) => k === v) ? v : "dark";
+const themeLabel = v => THEMES.find(([k]) => k === v)[1];
 const savedTheme = () => { try { return themeName(localStorage.getItem("cc-profiles.theme")); } catch { return "dark"; } };
 function setTheme(v) {
   v = themeName(v);
   try { localStorage.setItem("cc-profiles.theme", v); } catch {}
   document.documentElement.setAttribute("data-theme", v);
 }
-// The picker in the About panel: Dark, Light, System
-const themeButtons = () => THEMES.map(([k, l]) =>
-  `<button data-theme-set="${k}" class="${savedTheme() === k ? "on" : ""}" aria-pressed="${savedTheme() === k}">${l}</button>`).join("");
-function bindTheme(seg) {
-  seg.onclick = e => {
+// A theme's preview, in its own colors: the CSS variables apply to any element with data-theme.
+// System shows Light and Dark side by side. Its "Aa" comes from the CSS, so it is not part of the
+// button's visible text, which must match its accessible name ("Theme Dark").
+const themeChip = k => k === "system" ? `<span class="tchips" aria-hidden="true">${themeChip("light")}${themeChip("dark")}</span>`
+  : `<span class="tchip" data-theme="${k}" aria-hidden="true"><i></i></span>`;
+const THEME_CHECK = `<svg class="tck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+// The picker in the About panel: a button with the current theme, and a menu of them all (System,
+// then Light and Dark), each with its preview and a check on the current one.
+function themePicker() {
+  const cur = savedTheme();
+  const item = (/** @type {string[]} */ t) => `<button role="menuitemradio" aria-checked="${t[0] === cur}" data-theme-set="${t[0]}" tabindex="-1">${themeChip(t[0])}<span class="tlab">${esc(t[1])}</span>${THEME_CHECK}</button>`;
+  return `<button class="tbtn" id="ab-theme-btn" aria-haspopup="menu" aria-expanded="false" aria-labelledby="ab-theme-l ab-theme-btn">${themeChip(cur)}<span class="tname">${esc(themeLabel(cur))}</span><svg class="tchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="tmenu" role="menu" aria-labelledby="ab-theme-l" hidden>${item(THEMES[0])}<div class="tsep" role="separator"></div>${THEMES.slice(1).map(item).join("")}</div>`;
+}
+function bindTheme(box) {
+  const btn = $(".tbtn", box), menu = $(".tmenu", box);
+  const items = () => [...menu.querySelectorAll("[role=menuitemradio]")];
+  const outside = e => { if (!box.contains(e.target)) show(false); };
+  function show(open, focusCurrent) {
+    menu.hidden = !open; btn.setAttribute("aria-expanded", open);
+    if (open) {
+      menu.classList.remove("up");  // opens upward when the panel has no room below it
+      const r = menu.getBoundingClientRect(), panel = box.closest(".db, .drawer") || document.body;
+      if (r.bottom > Math.min(innerHeight, panel.getBoundingClientRect().bottom) && btn.getBoundingClientRect().top > r.height) menu.classList.add("up");
+      document.addEventListener("click", outside, true);
+      if (focusCurrent) ($("[aria-checked=true]", menu) || items()[0]).focus();
+    } else document.removeEventListener("click", outside, true);
+  }
+  btn.onclick = () => show(menu.hidden, true);
+  btn.onkeydown = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); show(true, true); } };
+  menu.onclick = e => {
     const b = e.target.closest("[data-theme-set]");
     if (!b) return;
-    setTheme(b.dataset.themeSet); seg.innerHTML = themeButtons(); $("button.on", seg)?.focus();
+    const k = b.dataset.themeSet;
+    setTheme(k);
+    items().forEach(i => i.setAttribute("aria-checked", i.dataset.themeSet === k));
+    $(".tchip, .tchips", btn).outerHTML = themeChip(k); $(".tname", btn).textContent = themeLabel(k);
+    show(false); btn.focus();
+  };
+  menu.onkeydown = e => {
+    const all = items(), i = all.indexOf(document.activeElement);
+    const go = n => { e.preventDefault(); all[(n + all.length) % all.length].focus(); };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(all.length - 1);
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); show(false); btn.focus(); }  // not the About panel
+    else if (e.key === "Tab") show(false);
   };
 }

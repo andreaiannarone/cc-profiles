@@ -123,7 +123,7 @@ Rules that keep this safe:
 
 ## The UI: `src/cc_profiles/static/`
 
-Semantic HTML in `index.html`, CSS custom properties for both themes in `app.css`, and vanilla JavaScript, with no build step. The JavaScript is split by area into classic scripts that `index.html` loads in order at the end of the body. They share one global scope, as if they were one file: a function or `const` of one file is visible to the others. Only code that runs while the files load (listeners added by name, `const X = f()`) needs what it uses to be in the same file or an earlier one.
+Semantic HTML in `index.html`, CSS custom properties for every theme in `app.css`, and vanilla JavaScript, with no build step. The JavaScript is split by area into classic scripts that `index.html` loads in order at the end of the body. They share one global scope, as if they were one file: a function or `const` of one file is visible to the others. Only code that runs while the files load (listeners added by name, `const X = f()`) needs what it uses to be in the same file or an earlier one.
 
 | File | Holds |
 |---|---|

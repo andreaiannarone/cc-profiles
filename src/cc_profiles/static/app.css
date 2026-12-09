@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) 2026 Andrea Iannarone */
-:root {
+/* Themes. Each one is a set of these properties under [data-theme="<id>"], on <html> (the page) or on
+   any element (the previews in the theme picker show each theme in its own colors). Light is the base;
+   "system" is Light, or Dark under prefers-color-scheme: dark (keep the two Dark blocks identical). */
+:root, [data-theme="light"] {
   --bg: #f6f8fa; --panel: #ffffff; --panel-2: #eff2f5; --line: #d1d9e0;
   --btn: #eaeef2; --btn-hover: #f3f5f7;  /* buttons: a shade apart from the cards, lighter on hover */
   --field: #f6f8fa;  /* text fields and dropdowns: a shade apart from the cards */
@@ -15,7 +18,7 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  [data-theme="system"] {
     --bg: #06080b; --panel: #11151a; --panel-2: #1b2026; --line: #333940;
     --btn: #1b2026; --btn-hover: #242a32;
     --field: #0d1117;
@@ -29,7 +32,7 @@
     color-scheme: dark;
   }
 }
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   --bg: #06080b; --panel: #11151a; --panel-2: #1b2026; --line: #333940;
   --btn: #1b2026; --btn-hover: #242a32;
   --field: #0d1117;
@@ -388,6 +391,30 @@ ul.wn { margin: 0 0 6px; padding-left: 18px; } ul.wn li { margin: 3px 0; line-he
 .upd .hint { flex: 1; min-width: 200px; }
 .upd a { color: var(--accent); }
 .upd .newver { color: var(--accent); }  /* the version Update installs; --logo is too light for text */
+/* Theme picker (About): a button with the current theme's preview, and a menu of every theme */
+.tpick { position: relative; }
+.tbtn { display: inline-flex; align-items: center; gap: 8px; min-width: 210px; height: 30px; padding: 0 8px 0 4px; border: 1px solid var(--faint);
+  border-radius: 8px; background: var(--field); cursor: pointer; }
+.tbtn:hover { border-color: var(--muted); }  /* a field like the selects: same border, same hover */
+.drawer .upd select { height: 30px; padding-top: 0; padding-bottom: 0; }  /* as tall as the theme picker next to them */
+.tbtn .tname { flex: 1; text-align: left; }
+.tchev { width: 14px; height: 14px; color: var(--muted); flex: none; }
+.tmenu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; min-width: 250px; padding: 6px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+.tmenu.up { top: auto; bottom: calc(100% + 4px); }
+.tmenu [role="menuitemradio"] { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px;
+  background: none; text-align: left; cursor: pointer; }
+.tmenu [role="menuitemradio"]:hover, .tmenu [role="menuitemradio"]:focus-visible { background: var(--panel-2); }
+.tmenu .tck { width: 15px; height: 15px; margin-left: auto; color: var(--muted); visibility: hidden; flex: none; }
+.tmenu [aria-checked="true"] .tck { visibility: visible; }
+.tsep { height: 1px; margin: 6px -6px; background: var(--line); }
+/* a preview: the theme's card color, its text as "Aa" and its accent as a dot (data-theme on the span) */
+.tchip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--text); font-size: 11.5px; font-weight: 600; line-height: 1; flex: none; }
+.tchip i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.tchip::after { content: "Aa"; }  /* not text of the page: the button's visible text stays its name */
+.tchips { display: inline-flex; flex: none; }
+.tchips .tchip + .tchip { margin-left: -5px; }
 .upd .dl { min-width: 84px; }  /* Display: the pickers in one column */
 .plan { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); max-height: 220px; overflow-y: auto; }
 .plan li { margin: 2px 0; overflow-wrap: anywhere; }

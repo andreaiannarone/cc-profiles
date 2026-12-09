@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A release pull request (release-<version>, opened by scripts/release.py) changes only the version
+# and the release notes: the code is what main has, already tested in full, macOS included, on the
+# pull request that brought it. So its macOS jobs are skipped (a skipped job satisfies a required
+# check): no wait for a macOS runner, often the longest part of a release. main gets them all after
+# the merge, and the Release workflow compiles the Mac app and runs the tests again.
+
 jobs:
   test:
     name: Python ${{ matrix.python }} on ${{ matrix.os }}
@@ -21,8 +27,6 @@ jobs:
           # setup-python has no 3.9 for Ubuntu 26.04 (ubuntu-latest since November 2026)
           - os: ubuntu-24.04
             python: "3.9"
-          - os: macos-latest
-            python: "3.13"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -37,12 +41,14 @@ jobs:
       - name: Test
         if: ${{ !(matrix.os == 'ubuntu-latest' && matrix.python == '3.12') }}
         run: python -m pytest -v -n auto
-      # One version also measures coverage, including the servers the tests start
+      # One version also measures coverage: every process, through tests/coverage_startup (the
+      # pytest-xdist workers and the servers and command-line runs the tests start alike)
       - name: Test with coverage
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         env:
           COVERAGE_PROCESS_START: ${{ github.workspace }}/pyproject.toml
-        run: python -m coverage run -m pytest -v
+          PYTHONPATH: ${{ github.workspace }}/tests/coverage_startup
+        run: python -m pytest -v -n auto
       - name: Coverage report
         if: always() && matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: |
@@ -59,6 +65,20 @@ jobs:
             exit 1
           }
 
+  test-macos:
+    name: Python 3.13 on macos-latest
+    if: ${{ !startsWith(github.head_ref, 'release-') }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: python -m pip install -e ".[test]"
+      - name: Test
+        run: python -m pytest -v -n auto
+
   ui:
     name: UI smoke test
     runs-on: ubuntu-latest
@@ -72,7 +92,7 @@ jobs:
           python -m pip install -e ".[ui]"
           python -m playwright install --with-deps chromium
       - name: Open every tab in Chromium
-        run: python -m pytest -v tests/test_ui.py
+        run: python -m pytest -v -n auto tests/test_ui.py
 
   terminal:
     name: Open in Terminal on Linux
@@ -94,13 +114,9 @@ jobs:
         run: dbus-run-session -- xvfb-run -a python -m pytest -v tests/test_terminal.py
 
   install-script:
-    name: install.sh on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
+    name: install.sh on ubuntu-latest
+    runs-on: ubuntu-latest
+    steps: &install-sh
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
@@ -128,8 +144,15 @@ jobs:
           # again: an update with the same tool, nothing to restart
           HOME="$SB" CC_PROFILES_SOURCE="$PWD" sh install.sh --no-app | grep -q "is up to date"
 
+  install-script-macos:
+    name: install.sh on macos-latest
+    if: ${{ !startsWith(github.head_ref, 'release-') }}
+    runs-on: macos-latest
+    steps: *install-sh
+
   mac-app:
     name: Mac app
+    if: ${{ !startsWith(github.head_ref, 'release-') }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7

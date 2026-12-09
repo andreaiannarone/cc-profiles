@@ -32,10 +32,10 @@ Open in Terminal is tested with fake terminal programs. On a Linux desktop, `CC_
 
 ### Coverage
 
-Most of the code runs inside the servers the tests start, so coverage has to follow them into those processes. `COVERAGE_PROCESS_START` does that: with it set, the tests put `tests/coverage_startup/` on the servers' `PYTHONPATH`, and its `sitecustomize.py` starts coverage in each one. The settings are in `pyproject.toml` (`[tool.coverage.*]`).
+Most of the code runs inside the servers the tests start, so coverage has to follow them into those processes. `COVERAGE_PROCESS_START` does that: with it set, the tests put `tests/coverage_startup/` on the servers' `PYTHONPATH`, and its `sitecustomize.py` starts coverage in each one. Put it on pytest's own `PYTHONPATH` too and every pytest-xdist worker is measured the same way, so the suite runs in parallel (about a minute instead of three). The settings are in `pyproject.toml` (`[tool.coverage.*]`).
 
 ```sh
-COVERAGE_PROCESS_START=pyproject.toml .venv/bin/python -m coverage run -m pytest
+COVERAGE_PROCESS_START=$PWD/pyproject.toml PYTHONPATH=$PWD/tests/coverage_startup .venv/bin/python -m pytest -n auto
 .venv/bin/python -m coverage combine      # one data file per process -> .coverage
 .venv/bin/python -m coverage report --sort=cover
 .venv/bin/python -m coverage html         # optional: htmlcov/index.html, line by line
@@ -160,9 +160,9 @@ It needs `git`, and `gh` logged in to GitHub, and takes 5 to 15 minutes. Step by
 
 1. **Checks**: on `main`, a clean tree, the same commit as `origin/main`, the next version after `__version__`, something under `## [Unreleased]`.
 2. **Bump**: `__version__` in `src/cc_profiles/__init__.py` and `version` in `plugin/.claude-plugin/plugin.json`; in `CHANGELOG.md` a `## [x.y.z] - date` heading goes under `## [Unreleased]` (which stays, empty), and the compare links at the bottom are updated. Older entries are not touched.
-3. **Pull request**: branch `release-x.y.z`, commit `Release x.y.z`, `gh pr create`. If GitHub reports no checks after a minute (it happens), it pushes an empty `Trigger CI` commit. It waits for every check and stops if one fails. A check GitHub cancelled, which happens when a job waits 15 minutes in the queue for a macOS runner, is started again, twice at most.
+3. **Pull request**: branch `release-x.y.z`, commit `Release x.y.z`, `gh pr create`. If GitHub reports no checks after a minute (it happens), it pushes an empty `Trigger CI` commit. It waits for every check and stops if one fails. A check GitHub cancelled, which happens when a job waits 15 minutes in the queue for a macOS runner, is started again, twice at most. On a `release-*` pull request CI skips its macOS jobs (a skipped job satisfies a required check): it changes only the version and the notes, and its code passed them on the pull request that brought it; `main` runs them after the merge.
 4. **Merge and tag**: squash merge as `Release x.y.z (#n)`, pull `main`, tag `vx.y.z` and push the tag.
-5. **Publish**: it waits for the **Release** workflow (`.github/workflows/release.yml`), which checks that the tag matches `__version__`, runs the tests, builds the package, publishes it on PyPI and creates the GitHub release with the changelog section as notes. Then it waits, up to 15 minutes, until the wheel is in PyPI's download index (`/simple/`), which lags a few minutes behind the JSON API the app's update check reads.
+5. **Publish**: it waits for the **Release** workflow (`.github/workflows/release.yml`), which compiles the Mac app on macOS while it checks that the tag matches `__version__` and runs the tests on Linux, then builds the package, publishes it on PyPI and creates the GitHub release with the changelog section as notes. A job GitHub cancelled there (no macOS runner free) is started again too, twice at most, when no job failed. Then it waits, up to 15 minutes, until the wheel is in PyPI's download index (`/simple/`), which lags a few minutes behind the JSON API the app's update check reads.
 6. **Clean up**: deletes the release branch, locally and on GitHub, and prints how to upgrade.
 
 If it stops halfway, it says why. Fix the cause, then finish the release with `resume`: it goes on from the open release pull request (checks, merge), or from the merged one, and skips the tag, the tap update and the branch if they are already done:

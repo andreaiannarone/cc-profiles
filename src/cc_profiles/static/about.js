@@ -42,7 +42,7 @@ function renderAbout(dr, a) {
       <div class="upd"><button class="btn small" id="ab-news">What's new</button><button class="btn small" id="ab-report">Report a problem…</button></div></div>
     <div class="card"><h3>cc-profiles settings</h3>
       <p class="hint" style="margin:0 0 4px">How this app looks and behaves. Claude Code's own settings are in the Settings tab.</p>
-      <div class="upd"><span class="dl" id="ab-theme-l">Theme</span><div class="seg small" id="ab-theme" role="group" aria-labelledby="ab-theme-l">${themeButtons()}</div></div>
+      <div class="upd"><span class="dl" id="ab-theme-l">Theme</span><div class="tpick" id="ab-theme">${themePicker()}</div></div>
       <div class="upd"><span class="dl" id="ab-quota-l">Plan limits</span><div class="seg small" id="ab-quota" role="group" aria-labelledby="ab-quota-l">${quotaButtons()}</div><span class="hint">how much is used, or how much is left</span></div>
       <div id="ab-qswitch"></div>
       ${S.term?.choices?.length > 1 ? `<label class="upd"><span class="dl">Open projects in</span><select id="term-pick">${S.term.choices.map(c => `<option${c === S.term.terminal ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : ""}
