@@ -3,6 +3,13 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.9.1] - 2026-12-07
+
+**Added**
+- Skills: turn a skill on or off in one profile. The menu above a skill's editor offers **On**, **On, listed by name only**, **Only when you type /name** and **Off** (Claude Code's `skillOverrides`, in the profile's settings), so a skill shared by two profiles can be on in one and off in the other. The cards show the skills that are not simply on.
+- Profiles → **Remote machines**: Claude Code on another computer through ssh, as if you were sitting there. In **New profile**, pick **On another computer (SSH)** and a host from `~/.ssh/config`: cc-profiles adds a command, like `claude-station`, that starts Claude Code there, inside tmux when it is installed, so a dropped connection leaves the session running. **Check** says whether the computer answers and has Claude Code and tmux; **Open in terminal** opens it in a new window. A second command, like `claude-station-paste`, sends the image you copied (or the files you name) to that computer and puts its path there in the clipboard, since a pasted image would not get there. When the connection fails, the command gives up after 10 seconds and says what to check. Your sign-in, projects and settings are never copied to or from the other computer.
+- Profiles → GitHub: an **SSH key** for each profile. Pick one of the keys in `~/.ssh` and `git` in that profile's Claude Code sessions uses it for SSH remotes (`git@github.com:…`), and only it, so a work profile pushes with the work key. It is set as `GIT_SSH_COMMAND` in the profile's settings; no key is read or copied.
+
 ## [0.9.0] - 2026-12-07
 
 **Fixed**
@@ -591,6 +598,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.9.1]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.9...v0.9.0
 [0.8.9]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/andreaiannarone/cc-profiles/compare/v0.8.7...v0.8.8

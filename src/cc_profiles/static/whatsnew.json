@@ -1,6 +1,20 @@
 {
  "releases": [
   {
+   "version": "0.9.1",
+   "date": "2026-12-07",
+   "sections": [
+    {
+     "title": "Added",
+     "items": [
+      "Skills: turn a skill on or off in one profile. The menu above a skill's editor offers **On**, **On, listed by name only**, **Only when you type /name** and **Off** (Claude Code's `skillOverrides`, in the profile's settings), so a skill shared by two profiles can be on in one and off in the other. The cards show the skills that are not simply on.",
+      "Profiles → **Remote machines**: Claude Code on another computer through ssh, as if you were sitting there. In **New profile**, pick **On another computer (SSH)** and a host from `~/.ssh/config`: cc-profiles adds a command, like `claude-station`, that starts Claude Code there, inside tmux when it is installed, so a dropped connection leaves the session running. **Check** says whether the computer answers and has Claude Code and tmux; **Open in terminal** opens it in a new window. A second command, like `claude-station-paste`, sends the image you copied (or the files you name) to that computer and puts its path there in the clipboard, since a pasted image would not get there. When the connection fails, the command gives up after 10 seconds and says what to check. Your sign-in, projects and settings are never copied to or from the other computer.",
+      "Profiles → GitHub: an **SSH key** for each profile. Pick one of the keys in `~/.ssh` and `git` in that profile's Claude Code sessions uses it for SSH remotes (`git@github.com:…`), and only it, so a work profile pushes with the work key. It is set as `GIT_SSH_COMMAND` in the profile's settings; no key is read or copied."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.9.0",
    "date": "2026-12-07",
    "sections": [
@@ -145,27 +159,6 @@
      "title": "Added",
      "items": [
       "**Edit → Folder**: rename a profile's folder (`~/.claude-noa` → `~/.claude-clienti`). The paths Claude Code wrote into its files, its launcher or alias, `config.json` and the links of other profiles into it follow, and the dialog lists them while you type. Refused while a session is open in the profile; log in again with `/login` afterwards. One backup undoes it."
-     ]
-    }
-   ]
-  },
-  {
-   "version": "0.8.1",
-   "date": "2026-11-18",
-   "sections": [
-    {
-     "title": "Added",
-     "items": [
-      "**Shared projects**: Projects → Manage → **Share with …** lets two profiles use the same folder of a project, so they see the same conversations and memories, live, and `/resume` in one finds those started in the other. Work on one project with two accounts. **Stop sharing** gives a profile its own copy again; moving, relinking and merging are refused while a project is shared.",
-      "**Continue in…** in Conversations: the same conversation, in a terminal, with Claude Code in another profile (another account) and `--resume`, for when one account reaches its limits. It shares the project first if needed, and links the conversation's file snapshots for `/rewind`.",
-      "**Share everything…** in Profiles → Sharing: a profile uses another profile's skills, agents, commands, plugins, `CLAUDE.md` and every project, so only its Claude account differs. The other profile can be the source or any one. What only it has joins the other first. **Also settings.json** shares permissions, hooks, plugins and model too, with the GitHub account: ticked by itself when both profiles use the same GitHub account. One backup undoes all of it."
-     ]
-    },
-    {
-     "title": "Fixed",
-     "items": [
-      "Projects → Manage: the **Choose** buttons had the same colour as their rows in the dark theme, so they barely showed. They now take the card's colour, a shade apart, in both themes.",
-      "MCP → claude.ai connectors: a blocked connector the account no longer has (removed on claude.ai, or come with a copied `settings.json`) stayed listed, and taking it off needed two steps (turn it on, then Forget). **Forget** now does it in one, deny rule included, once Check now has confirmed it is gone from the account."
      ]
     }
    ]
