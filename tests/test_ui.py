@@ -78,27 +78,25 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     page.click("#ab-theme-btn")
     assert page.get_attribute("#ab-theme-btn", "aria-expanded") == "true"
     names = "els => els.map(e => e.textContent.trim())"
-    assert page.eval_on_selector_all("#ab-theme [role=menuitemradio] .tlab", names) == \
-        ["System", "Light", "Catppuccin Latte", "Solarized Light", "Vellum", "Dark", "Monokai"]
-    assert page.eval_on_selector_all("#ab-theme [role=group]", "gs => gs.map(g => g.getAttribute('aria-label'))") == ["Light themes", "Dark themes"]
+    assert page.eval_on_selector_all("#ab-theme [role=menuitemradio] .tlab", names) == ["System", "Light", "Dark"]
     assert page.evaluate("document.activeElement.dataset.themeSet") == "dark"  # the current one has the focus
     assert page.get_attribute('#ab-theme [data-theme-set="dark"]', "aria-checked") == "true"
     # each preview shows its theme's own colors, whatever the page's
     chip = "k => getComputedStyle(document.querySelector(`#ab-theme .tmenu .tchip[data-theme='${k}']`)).backgroundColor"
-    assert page.evaluate(chip, "latte") == "rgb(239, 241, 245)" and page.evaluate(chip, "monokai") == "rgb(39, 40, 34)"
-    page.keyboard.press("ArrowDown")  # Monokai
+    assert page.evaluate(chip, "light") == "rgb(255, 255, 255)" and page.evaluate(chip, "dark") == "rgb(17, 21, 26)"
+    page.keyboard.press("ArrowUp")  # Light
     page.keyboard.press("Enter")
-    assert page.get_attribute("html", "data-theme") == "monokai" and page.is_hidden("#ab-theme .tmenu")
-    assert page.evaluate("document.activeElement.id") == "ab-theme-btn" and page.inner_text("#ab-theme-btn") == "Monokai"
-    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(30, 31, 28)"
+    assert page.get_attribute("html", "data-theme") == "light" and page.is_hidden("#ab-theme .tmenu")
+    assert page.evaluate("document.activeElement.id") == "ab-theme-btn" and page.inner_text("#ab-theme-btn") == "Light"
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 248, 250)"
     page.click("#ab-theme-btn")
     page.keyboard.press("Escape")  # closes the menu, not the About panel
     assert page.is_hidden("#ab-theme .tmenu") and page.is_visible(".drawer")
     page.click("#ab-theme-btn")
-    page.click('#ab-theme [data-theme-set="latte"]')
-    assert page.get_attribute("html", "data-theme") == "latte"
-    assert page.get_attribute('#ab-theme [data-theme-set="latte"]', "aria-checked") == "true"
-    assert page.get_attribute('#ab-theme [data-theme-set="monokai"]', "aria-checked") == "false"
+    page.click('#ab-theme [data-theme-set="dark"]')
+    assert page.get_attribute("html", "data-theme") == "dark"
+    assert page.get_attribute('#ab-theme [data-theme-set="dark"]', "aria-checked") == "true"
+    assert page.get_attribute('#ab-theme [data-theme-set="light"]', "aria-checked") == "false"
     page.click("#ab-theme-btn")
     page.click(".drawer h2")  # a click elsewhere closes it
     assert page.is_hidden("#ab-theme .tmenu")
@@ -269,7 +267,7 @@ def axe_violations(page):
             for v in res["violations"] if v["impact"] in ("serious", "critical") or v["id"] in AXE_ALWAYS]
 
 
-@pytest.mark.parametrize("theme", ["light", "dark", "latte", "solarized-light", "vellum", "monokai"])
+@pytest.mark.parametrize("theme", ["light", "dark"])
 def test_no_serious_accessibility_violations(page_on_sandbox, theme):
     pytest.importorskip("axe_playwright_python")
     page, errors = page_on_sandbox

@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) 2026 Andrea Iannarone */
 /* Themes. Each one is a set of these properties under [data-theme="<id>"], on <html> (the page) or on
-   any element (the previews in the theme picker show each theme in its own colors). Light is the base:
-   the other light themes change only their surfaces, text and accent; the dark ones start from Dark.
+   any element (the previews in the theme picker show each theme in its own colors). Light is the base;
    "system" is Light, or Dark under prefers-color-scheme: dark (keep the two Dark blocks identical). */
-:root, [data-theme="light"], [data-theme="latte"], [data-theme="solarized-light"], [data-theme="vellum"] {
+:root, [data-theme="light"] {
   --bg: #f6f8fa; --panel: #ffffff; --panel-2: #eff2f5; --line: #d1d9e0;
   --btn: #eaeef2; --btn-hover: #f3f5f7;  /* buttons: a shade apart from the cards, lighter on hover */
   --field: #f6f8fa;  /* text fields and dropdowns: a shade apart from the cards */
@@ -33,7 +32,7 @@
     color-scheme: dark;
   }
 }
-[data-theme="dark"], [data-theme="monokai"] {
+[data-theme="dark"] {
   --bg: #06080b; --panel: #11151a; --panel-2: #1b2026; --line: #333940;
   --btn: #1b2026; --btn-hover: #242a32;
   --field: #0d1117;
@@ -45,36 +44,6 @@
   --ok: #4ade80; --warn: #ab7df8; --warn-soft: #271f3d; --err: #f87171; --err-soft: #3d1a1a;
   --logo-back: #1f4f8f;
   color-scheme: dark;
-}
-/* Catppuccin Latte (catppuccin.com, MIT): Mantle, Base and Crust, Text and Subtext1; Blue darkened for links */
-[data-theme="latte"] {
-  --bg: #e6e9ef; --panel: #eff1f5; --panel-2: #e3e6ed; --line: #bcc0cc;
-  --btn: #dce0e8; --btn-hover: #e6e9ef; --field: #e9ecf2;
-  --text: #4c4f69; --muted: #5c5f77; --faint: #8c8fa1;
-  --accent: #1b5bda; --accent-soft: #dbe4fb; --ok: #137438;
-}
-/* Solarized Light (ethanschoonover.com/solarized): base3 and base2; text base02, muted near base01,
-   since its body text base00 is under 4.5:1 */
-[data-theme="solarized-light"] {
-  --bg: #eee8d5; --panel: #fdf6e3; --panel-2: #f4edd8; --line: #d8d0b9;
-  --btn: #e9e2cc; --btn-hover: #f2ecd8; --field: #f7f0dc;
-  --text: #073642; --muted: #52666d; --faint: #93a1a1;
-  --accent: #1d6ba1; --accent-soft: #e1e9e6; --ok: #137638;
-}
-/* Vellum: warm paper and dark brown ink, with an ink-blue accent */
-[data-theme="vellum"] {
-  --bg: #efe8d8; --panel: #faf6ec; --panel-2: #f2ebdb; --line: #dcd1b9;
-  --btn: #e8dfca; --btn-hover: #f1eadb; --field: #f5efe1;
-  --text: #2b2620; --muted: #685c4b; --faint: #9a8d76;
-  --accent: #285e8e; --accent-soft: #e2e6e6; --ok: #147739;
-}
-/* Monokai: its background and line highlight, foreground, cyan accent, green, purple and pink */
-[data-theme="monokai"] {
-  --bg: #1e1f1c; --panel: #272822; --panel-2: #34352f; --line: #49483e;
-  --btn: #34352f; --btn-hover: #3e3f38; --field: #22231e;
-  --text: #f8f8f2; --muted: #b5b19f; --faint: #75715e;
-  --accent: #66d9ef; --accent-soft: #1d3337;
-  --ok: #a6e22e; --warn: #b389ff; --warn-soft: #2c2440; --err: #ff6e92; --err-soft: #40202a;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -438,7 +407,6 @@ ul.wn { margin: 0 0 6px; padding-left: 18px; } ul.wn li { margin: 3px 0; line-he
 .tmenu [role="menuitemradio"]:hover, .tmenu [role="menuitemradio"]:focus-visible { background: var(--panel-2); }
 .tmenu .tck { width: 15px; height: 15px; margin-left: auto; color: var(--muted); visibility: hidden; flex: none; }
 .tmenu [aria-checked="true"] .tck { visibility: visible; }
-.tgl { padding: 6px 8px 2px; font-size: 12px; color: var(--muted); }
 .tsep { height: 1px; margin: 6px -6px; background: var(--line); }
 /* a preview: the theme's card color, its text as "Aa" and its accent as a dot (data-theme on the span) */
 .tchip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px;

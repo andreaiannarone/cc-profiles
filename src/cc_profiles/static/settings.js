@@ -508,11 +508,7 @@ function bindKeys() {
 // <head> read (it holds the same list of ids: keep them in step). "system" is neither light nor dark,
 // so the CSS follows prefers-color-scheme: the system's appearance, live. The choice is kept in
 // localStorage, per browser.
-const THEME_GROUPS = [
-  { name: "Light", themes: [["light", "Light"], ["latte", "Catppuccin Latte"], ["solarized-light", "Solarized Light"], ["vellum", "Vellum"]] },
-  { name: "Dark", themes: [["dark", "Dark"], ["monokai", "Monokai"]] },
-];
-const THEMES = [["system", "System"], ...THEME_GROUPS.flatMap(g => g.themes)];
+const THEMES = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];
 const themeName = v => THEMES.some(([k]) => k === v) ? v : "dark";
 const themeLabel = v => THEMES.find(([k]) => k === v)[1];
 const savedTheme = () => { try { return themeName(localStorage.getItem("cc-profiles.theme")); } catch { return "dark"; } };
@@ -527,14 +523,13 @@ function setTheme(v) {
 const themeChip = k => k === "system" ? `<span class="tchips" aria-hidden="true">${themeChip("light")}${themeChip("dark")}</span>`
   : `<span class="tchip" data-theme="${k}" aria-hidden="true"><i></i></span>`;
 const THEME_CHECK = `<svg class="tck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
-// The picker in the About panel: a button with the current theme, and a menu of them all, grouped
-// (System, then the light and the dark ones), each with its preview and a check on the current one.
+// The picker in the About panel: a button with the current theme, and a menu of them all (System,
+// then Light and Dark), each with its preview and a check on the current one.
 function themePicker() {
   const cur = savedTheme();
   const item = (/** @type {string[]} */ t) => `<button role="menuitemradio" aria-checked="${t[0] === cur}" data-theme-set="${t[0]}" tabindex="-1">${themeChip(t[0])}<span class="tlab">${esc(t[1])}</span>${THEME_CHECK}</button>`;
   return `<button class="tbtn" id="ab-theme-btn" aria-haspopup="menu" aria-expanded="false" aria-labelledby="ab-theme-l ab-theme-btn">${themeChip(cur)}<span class="tname">${esc(themeLabel(cur))}</span><svg class="tchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div class="tmenu" role="menu" aria-labelledby="ab-theme-l" hidden>${item(THEMES[0])}
-      ${THEME_GROUPS.map(g => `<div class="tsep" role="separator"></div><div role="group" aria-label="${g.name} themes"><div class="tgl" aria-hidden="true">${g.name}</div>${g.themes.map(item).join("")}</div>`).join("")}</div>`;
+    <div class="tmenu" role="menu" aria-labelledby="ab-theme-l" hidden>${item(THEMES[0])}<div class="tsep" role="separator"></div>${THEMES.slice(1).map(item).join("")}</div>`;
 }
 function bindTheme(box) {
   const btn = $(".tbtn", box), menu = $(".tmenu", box);
