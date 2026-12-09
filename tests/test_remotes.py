@@ -275,11 +275,16 @@ def test_the_remote_lines_run_in_every_login_shell(tmp_path, shell):
     for name, text in (("claude", "echo claude-started\n"), ("tmux", 'echo "tmux $*"\n[ "$1" != has-session ]\n')):
         tool(bin_, name, text)
     login = shutil.which(shell)
-    env = {"SHELL": login, "PATH": f"{bin_}:/usr/bin:/bin", "HOME": str(tmp_path), "TERM": "dumb"}
+    # the user's PATH comes from their profile files, read after the system's (which may reset it)
+    for f in (".profile", ".bash_profile", ".zprofile", ".zshrc"):
+        (tmp_path / f).write_text(f'PATH="{bin_}:$PATH"; export PATH\n')
+    (tmp_path / ".config/fish").mkdir(parents=True)
+    (tmp_path / ".config/fish/config.fish").write_text(f"set -gx PATH {bin_} $PATH\n")
+    env = {"SHELL": login, "PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "TERM": "dumb"}
     run = lambda line: subprocess.run([login, "-c", remote_command(line)], capture_output=True, text=True,
                                       timeout=20, env=env, stdin=subprocess.DEVNULL)
     out = run(remote_shell(SESSION))
-    assert f"tmux new-session -A -s {SESSION} claude" in out.stdout, out.stderr
+    assert f"tmux new-session -A -s {SESSION} claude" in out.stdout, out.stdout + out.stderr
     assert f"rename-session -t =claude {SESSION}" in out.stdout
     out = run(CHECK)
     assert CHECK_DONE in out.stdout and str(bin_ / "claude") in out.stdout, out.stderr
