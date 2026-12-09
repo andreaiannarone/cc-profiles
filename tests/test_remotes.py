@@ -10,7 +10,13 @@ import subprocess
 
 from helpers import basic_home
 
-from cc_profiles.remotes import session_name
+import pytest
+
+from cc_profiles import remotes
+from cc_profiles.remotes import CHECK, CHECK_DONE, remote_command, remote_shell
+
+NAME = "Sam's MacBook Pro.local"  # CC_PROFILES_COMPUTER_NAME of the test servers
+SESSION = "claude-sam-s-macbook-pro"
 
 FAKE_SSH = """#!/bin/sh
 # a fake ssh: records its arguments; host "down" fails like a refused key, the others have claude
@@ -18,10 +24,12 @@ printf '%s\\n' "$@" > "$(dirname "$0")/ssh-args"
 case " $* " in
   *cc-profiles-images*) echo "Welcome"; echo "/home/me/.cache/cc-profiles-images"; exit 0 ;;
   *"@down "*) echo "me@down: Permission denied (publickey)." >&2; exit 255 ;;
+  *" broken "*) echo "Welcome"; echo "fish: Unsupported use of '='." >&2; exit 1 ;;
 esac
 echo "Welcome"
 echo "/home/me/.local/bin/claude"
 echo "tmux: missing"
+echo "cc-profiles: checked"
 """
 
 
@@ -40,7 +48,8 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     home.path("Applications/iTerm.app").mkdir(parents=True)  # a terminal on Linux runners too (dry run)
     ssh = fake_ssh(home)
     before = home.snapshot()
-    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh), CC_PROFILES_TERMINAL_DRYRUN="1", CC_PROFILES_TERMINAL_PLATFORM="darwin")
+    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh), CC_PROFILES_TERMINAL_DRYRUN="1", CC_PROFILES_TERMINAL_PLATFORM="darwin",
+                      CC_PROFILES_COMPUTER_NAME=NAME)
 
     st = app.get("/api/remotes")
     assert st["remotes"] == [] and st["hosts"] == ["build", "station"] and st["ssh"]
@@ -58,7 +67,7 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     cfg = json.loads(home.path(".cc-profiles/config.json").read_text())
     assert cfg["remotes"] == [{"id": "claude-station", "label": "Station", "host": "station", "command": "claude-station"}]
     row = app.get("/api/remotes")["remotes"][0]
-    assert row["launcher_ok"] and row["launcher"] == "~/.local/bin/claude-station"
+    assert row["launcher_ok"] and row["launcher"] == "~/.local/bin/claude-station" and row["session"] == SESSION
     assert "already used" in app.post_error("/api/remotes/add", {"label": "Y", "host": "build", "command": "claude-station"})
     # a new profile cannot take the command either
     assert "already used" in app.post_error("/api/profiles/create", {"label": "Station", "id": "station", "base": ""})
@@ -83,16 +92,14 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
                          env={"SHELL": "/bin/sh", "PATH": str(remote_bin), "HOME": str(home.path("remote-home"))})
     # back into the same session next time: this computer's own, so two computers work side by side
-    me = session_name()
-    assert me.startswith("claude-") and me != "claude"
-    assert f"tmux new-session -A -s {me} claude" in out.stdout
-    assert f"tmux has-session -t ={me}" in out.stdout and "rename-session" not in out.stdout
-    # with no session of its own yet, it takes the one every computer shared before 0.9.3
+    assert f"tmux new-session -A -s {SESSION} claude" in out.stdout
+    # with no session of its own yet, it takes the one every computer shared before 0.9.3, unless someone is in it
+    assert f"tmux has-session -t ={SESSION}" in out.stdout and "if-shell" not in out.stdout
     (remote_bin / "tmux").write_text('#!/bin/sh\necho "tmux $*"\n[ "$1" != has-session ]\n')
     out = subprocess.run(["/bin/sh", "-c", args[3]], capture_output=True, text=True, timeout=10,
                          env={"SHELL": "/bin/sh", "PATH": str(remote_bin), "HOME": str(home.path("remote-home"))})
-    assert f"tmux rename-session -t =claude {me}" in out.stdout
-    assert f"tmux new-session -A -s {me} claude" in out.stdout
+    assert f"tmux if-shell -F -t =claude #{{session_attached}}  rename-session -t =claude {SESSION}" in out.stdout
+    assert f"tmux new-session -A -s {SESSION} claude" in out.stdout
     shutil.rmtree(remote_bin)
     shutil.rmtree(home.path("remote-home"), ignore_errors=True)
 
@@ -107,6 +114,12 @@ def test_a_remote_machine_gets_a_command(home, app_factory):
     assert c == {"ok": True, "reach": True, "claude": "/home/me/.local/bin/claude", "tmux": None}
     args = home.path("bin/ssh-args").read_text().splitlines()
     assert args[:6] == ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "--", "station"]
+
+    # a login shell there that stops before the end of the check (an unknown syntax): never "ok"
+    app.post("/api/remotes/add", {"label": "Broken", "host": "broken", "command": "claude-broken"})
+    c = app.get("/api/remotes/check?id=claude-broken")
+    assert c == {"ok": False, "reach": True, "error": "The login shell on broken could not run the check: fish: Unsupported use of '='."}
+    app.post("/api/remotes/delete", {"id": "claude-broken"})
 
     app.post("/api/remotes/add", {"label": "Down", "host": "me@down", "command": "claude-down"})
     c = app.get("/api/remotes/check?id=claude-down")
@@ -204,21 +217,96 @@ def test_the_commands_follow_the_current_script_at_start(home, app_factory):
     basic_home(home)
     ssh = fake_ssh(home)
     before = home.snapshot()
-    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh))
+    env = dict(CC_PROFILES_SSH_BINARY=str(ssh), CC_PROFILES_COMPUTER_NAME=NAME)
+    app = app_factory(**env)
     app.post("/api/remotes/add", {"label": "Station", "host": "station", "command": "claude-station"})
+    app.post("/api/remotes/add", {"label": "Box", "host": "box", "command": "claude-boxed"})
+    home.path(".local/bin/claude-boxed").write_text("#!/bin/sh\necho mine too\n")
     launcher, paste = home.path(".local/bin/claude-station"), home.path(".local/bin/claude-station-paste")
     current, current_paste = launcher.read_text(), paste.read_text()
-    me = session_name()
-    assert f"-s {me} claude" in current
-    launcher.write_text(current.replace(me, "claude"))  # as 0.9.2 wrote it
+    assert f"-s {SESSION} claude" in current
+    launcher.write_text(current.replace(SESSION, "claude"))  # as 0.9.2 wrote it
     app.stop()
 
-    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh))
+    app = app_factory(**env)
     assert launcher.read_text() == current and paste.read_text() == current_paste
+    assert home.path(".local/bin/claude-boxed").read_text() == "#!/bin/sh\necho mine too\n"
     assert app.get("/api/backups")[0]["title"] == "Update the remote machines' commands"
     app.stop()
-    app = app_factory(CC_PROFILES_SSH_BINARY=str(ssh))  # nothing to do: no new backup
+    app = app_factory(**env)  # nothing to do: no new backup
     assert app.get("/api/backups")[0]["title"] == "Update the remote machines' commands"
-    assert len(app.get("/api/backups")) == 2
+    assert len(app.get("/api/backups")) == 3
+    app.post("/api/remotes/delete", {"id": "claude-boxed"})  # leaves the file that is not ours
+    assert home.path(".local/bin/claude-boxed").exists()
+    home.path(".local/bin/claude-boxed").unlink()
     app.restore_all()
     assert home.snapshot() == before
+
+
+@pytest.mark.parametrize("name, session", [
+    ("Sam's MacBook Pro.local", "claude-sam-s-macbook-pro"), ("Host-006.homenet.example.it", "claude-host-006"),
+    ("build_01", "claude-build_01"), ("..", "claude"), ("", "claude"), ("ü" * 3 + "x", "claude-x"),
+    ("a" * 39 + "-b", "claude-" + "a" * 39)])
+def test_the_session_is_named_after_this_computer(monkeypatch, name, session):
+    """Letters, digits, - and _ only (tmux refuses . and :, and the name goes into a shell line), no domain,
+    at most 40 characters; nothing left, the old shared name."""
+    monkeypatch.setattr(remotes, "_name", {"name": name or "."})
+    assert remotes.session_name() == session
+
+
+def test_on_a_mac_the_name_is_the_one_of_sharing(monkeypatch):
+    """gethostname() on a Mac is often the network's (Host-006.homenet…): the session would change with it."""
+    monkeypatch.setattr(remotes, "_name", {})
+    monkeypatch.delenv("CC_PROFILES_COMPUTER_NAME", raising=False)
+    if os.uname().sysname != "Darwin":
+        pytest.skip("scutil is macOS only")
+    want = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True).stdout.strip()
+    assert want and remotes.computer_name() == want
+
+
+SHELLS = [s for s in ("sh", "bash", "zsh", "fish") if shutil.which(s)]
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_the_remote_lines_run_in_every_login_shell(tmp_path, shell):
+    """What ssh runs goes through the user's login shell there: the same lines in sh, bash, zsh and fish."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    for name, text in (("claude", "echo claude-started\n"), ("tmux", 'echo "tmux $*"\n[ "$1" != has-session ]\n')):
+        tool(bin_, name, text)
+    login = shutil.which(shell)
+    env = {"SHELL": login, "PATH": f"{bin_}:/usr/bin:/bin", "HOME": str(tmp_path), "TERM": "dumb"}
+    run = lambda line: subprocess.run([login, "-c", remote_command(line)], capture_output=True, text=True,
+                                      timeout=20, env=env, stdin=subprocess.DEVNULL)
+    out = run(remote_shell(SESSION))
+    assert f"tmux new-session -A -s {SESSION} claude" in out.stdout, out.stderr
+    assert f"rename-session -t =claude {SESSION}" in out.stdout
+    out = run(CHECK)
+    assert CHECK_DONE in out.stdout and str(bin_ / "claude") in out.stdout, out.stderr
+    (bin_ / "tmux").unlink()  # no tmux: claude alone
+    out = run(remote_shell(SESSION))
+    assert "claude-started" in out.stdout and "tmux" not in out.stdout, out.stderr
+
+
+@pytest.mark.skipif(not shutil.which("tmux"), reason="needs tmux")
+def test_a_real_tmux_takes_the_old_session_only_once(tmp_path):
+    """With a real tmux (its own socket): the session every computer shared becomes this computer's,
+    and a session of its own is never replaced by it."""
+    real = shutil.which("tmux")
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    tool(bin_, "tmux", f'[ "$1" = new-session ] && {{ echo "new $*"; exit 0; }}\nexec {real} "$@"\n')  # no terminal here
+    tool(bin_, "claude", "sleep 60\n")
+    env = {"PATH": f"{bin_}:/usr/bin:/bin", "HOME": str(tmp_path), "TMUX_TMPDIR": str(tmp_path), "TERM": "xterm"}
+    tmux = lambda *a: subprocess.run([real, *a], capture_output=True, text=True, timeout=10, env=env)
+    ls = lambda: sorted(tmux("list-sessions", "-F", "#{session_name}").stdout.split())
+    try:
+        tmux("new-session", "-d", "-s", "claude", "sleep 60")
+        line = remote_shell(SESSION)
+        subprocess.run(["/bin/sh", "-c", line], check=True, timeout=10, env=env, capture_output=True)
+        assert ls() == [SESSION]
+        tmux("new-session", "-d", "-s", "claude", "sleep 60")  # another computer, still on 0.9.2
+        out = subprocess.run(["/bin/sh", "-c", line], check=True, timeout=10, env=env, capture_output=True, text=True)
+        assert ls() == ["claude", SESSION] and f"new new-session -A -s {SESSION} claude" in out.stdout
+    finally:
+        tmux("kill-server")

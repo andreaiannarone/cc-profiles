@@ -6,7 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
-- Remote machines: each computer that reaches the same machine gets a tmux session of its own there, named after it (`claude-macbook-pro`), so two computers work side by side instead of sharing one screen. The commands already added are updated at start; the session they shared goes to the first computer that connects again, with its conversation.
+- Remote machines: each computer that reaches the same machine gets a tmux session of its own there, named after it (`claude-macbook-pro`), so two computers work side by side instead of sharing one screen. The commands already added are updated at start; the session they shared goes to the first computer that connects again, with its conversation, unless someone is in it.
+
+### Fixed
+- Remote machines: a computer whose login shell is fish now starts Claude Code, and **Check** says when the shell there could not run instead of answering that all is well.
 
 ## [0.9.2] - 2026-12-09
 

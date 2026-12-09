@@ -8,6 +8,7 @@ import re
 import shlex
 import socket
 import subprocess
+import sys
 
 from .core import (CONFIG_FILE, HOME, LAUNCHER_DIR, LAUNCHER_MARK, ApiError, Backup, check_label, find_tool,
                    load_config, pretty, profiles, tool_env, write_json)
@@ -28,28 +29,49 @@ from .terminal import open_script
 # option for ssh (no leading dash), and always passed after `--`.
 HOST = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.@-]{0,120}")
 LEGACY_SESSION = "claude"  # before 0.9.3, the one tmux session every computer shared
+_name = {}
+
+
+def computer_name():
+    """This computer's name, stable across networks: on a Mac, the one of System Settings → Sharing
+    (LocalHostName), since gethostname() there is often whatever the network's DHCP hands out
+    (Host-006.homenet…), which would change the session at every new network."""
+    if "name" not in _name:
+        name = os.environ.get("CC_PROFILES_COMPUTER_NAME", "")  # tests: a fixed name
+        if not name and sys.platform == "darwin":
+            try:
+                p = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=5)
+                name = p.stdout.strip() if p.returncode == 0 else ""
+            except (OSError, subprocess.SubprocessError):
+                name = ""
+        _name["name"] = name or socket.gethostname()
+    return _name["name"]
 
 
 def session_name():
-    """The tmux session of this computer on the remote one: claude-<host name>, without the domain;
-    letters, digits, - and _ only (tmux refuses . and :)."""
-    name = re.sub(r"[^a-z0-9_-]+", "-", socket.gethostname().split(".")[0].lower()).strip("-")[:40]
+    """The tmux session of this computer on the remote one: claude-<name>, without the domain;
+    letters, digits, - and _ only (tmux refuses . and :, and the name goes into a shell line)."""
+    name = re.sub(r"[^a-z0-9_]+", "-", computer_name().split(".")[0].lower())[:40].strip("-")
     return f"claude-{name}" if name else LEGACY_SESSION
 
 
+# What runs on the remote computer goes through the user's login shell there, which may be fish:
+# only syntax that sh, bash, zsh and fish (3.0+) all read: no ${…}, no if/then/fi, no braces, no bare =word.
 def remote_shell(session):
-    """Runs on the remote computer in a login, interactive shell (where ~/.local/bin and the rest of
-    the PATH are set: a plain `ssh host cmd` often does not find claude). The session that every
-    computer shared before 0.9.3 becomes the one of the first computer to come back, so the
-    conversation running in it is not left behind."""
+    """Starts Claude Code in this computer's tmux session there, or alone without tmux. Run in a login,
+    interactive shell (where ~/.local/bin and the rest of the PATH are set: a plain `ssh host cmd` often
+    does not find claude). The session every computer shared before 0.9.3 becomes the one of the
+    first computer to come back while nobody is in it, so the conversation running there is kept."""
     s, old = session, LEGACY_SESSION
-    adopt = (f"tmux has-session -t ={s} 2>/dev/null || tmux rename-session -t ={old} {s} 2>/dev/null; "
-             if s != old else "")
-    return (f"if command -v tmux >/dev/null 2>&1; then {adopt}exec tmux new-session -A -s {s} claude; "
-            "else exec claude; fi")
+    # targets in double quotes: zsh expands a word starting with = to a command's path
+    adopt = (f'tmux has-session -t "={s}" 2>/dev/null || tmux if-shell -F -t "={old}" '
+             f"'#{{session_attached}}' '' 'rename-session -t ={old} {s}' 2>/dev/null; " if s != old else "")
+    return f"command -v tmux >/dev/null 2>&1 || exec claude; {adopt}exec tmux new-session -A -s {s} claude"
 
 
-CHECK = "command -v claude || echo 'claude: missing'; command -v tmux || echo 'tmux: missing'"
+CHECK_DONE = "cc-profiles: checked"
+CHECK = ("command -v claude || echo 'claude: missing'; command -v tmux || echo 'tmux: missing'; "
+         f"echo '{CHECK_DONE}'")
 
 
 def ssh_binary():
@@ -57,8 +79,9 @@ def ssh_binary():
 
 
 def remote_command(inner):
-    """What ssh runs on the remote computer: inner, in the user's login shell there."""
-    return 'exec "${SHELL:-/bin/sh}" -lic ' + shlex.quote(inner)
+    """What ssh runs on the remote computer: inner, in the user's login shell there. sshd runs it with
+    that shell, so it is plain $SHELL (fish does not read ${SHELL:-…}); sshd always sets SHELL."""
+    return "exec $SHELL -lic " + shlex.quote(inner)
 
 
 TIMEOUT = 10  # seconds for ssh to reach the computer: a computer that is off fails fast instead of after minutes
@@ -186,7 +209,7 @@ def remote(rid):
 
 def remotes_state():
     """GET /api/remotes."""
-    rows = [dict(r, launcher=pretty(launcher_path(r["command"])), paste=paste_command(r["command"]),
+    rows = [dict(r, session=session_name(), launcher=pretty(launcher_path(r["command"])), paste=paste_command(r["command"]),
                  launcher_ok=all(is_our_launcher(launcher_path(c)) for c in (r["command"], paste_command(r["command"]))))
             for r in remotes()]
     return {"remotes": rows, "hosts": ssh_hosts(), "ssh": bool(ssh_binary()), "on_path": launcher_dir_in_path(),
@@ -296,6 +319,9 @@ def op_remote_check(rid):
                 "machine (ssh-copy-id) and add it to the SSH agent (ssh-add)") if "Permission denied" in err else ""
         return {"ok": False, "reach": False, "error": err, "hint": hint}
     lines = [l.strip() for l in p.stdout.splitlines()]
+    if CHECK_DONE not in lines:  # the login shell there failed before the end: never a false "ok"
+        err = (p.stderr.strip().splitlines() or [f"exit code {p.returncode}"])[-1]
+        return {"ok": False, "reach": True, "error": f"The login shell on {r['host']} could not run the check: {err}"}
     path = lambda name: next((l for l in lines if l.startswith("/") and l.endswith("/" + name)), name)
     claude = None if "claude: missing" in lines else path("claude")  # an alias prints no path: still there
     tmux = None if "tmux: missing" in lines else path("tmux")
