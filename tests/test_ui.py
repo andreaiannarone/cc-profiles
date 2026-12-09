@@ -82,7 +82,7 @@ def test_theme_and_about_panels_open(page_on_sandbox):
     light = bg()
     page.emulate_media(color_scheme="dark")
     assert bg() != light
-    page.reload()
+    reload(page, errors)
     assert page.get_attribute("html", "data-theme") == "system"  # kept, and set before the page draws
     page.click("#about-btn")
     page.click('#ab-theme [data-theme-set="dark"]')
@@ -141,6 +141,14 @@ def test_new_profile_from_a_template_offers_sharing(page_on_sandbox):
     assert page.is_hidden("#np-tpl") and page.is_checked(shared + '[value="skills"]'), "a choice made by hand stays"
     cancel(page)
     assert errors == []
+
+
+def reload(page, errors):
+    """Reload the page. A request still under way is cut short by the browser (net::ERR_ABORTED):
+    expected, not an error. With pytest -n the server can still be answering, say, /api/claude/status."""
+    n = len(errors)
+    page.reload()
+    errors[n:] = [e for e in errors[n:] if not e.endswith(" net::ERR_ABORTED")]
 
 
 def open_tab(page, tab):
@@ -782,7 +790,7 @@ def test_the_mac_app_reopens_the_last_tab(page_on_sandbox):
     app.click('#tabs button[data-tab="usage"]')
     app.reload()
     app.wait_for_selector('#tabs button[data-tab="usage"].on')
-    page.reload()  # a browser tab starts from Projects
+    reload(page, errors)  # a browser tab starts from Projects
     page.wait_for_selector('#tabs button[data-tab="projects"].on')
     assert errors == []
 
@@ -1090,7 +1098,7 @@ def test_profiles_show_the_plan_limits(page_on_sandbox):
     rows = page.eval_on_selector_all('[data-quota="default"] .qrow', "rs => rs.map(r => [r.className, r.innerText])")
     assert "66%" in rows[0][1] and re.search(r"left · resets (at|[A-Z][a-z]{2}) ", rows[0][1]) and "19%" in rows[1][1] and rows[1][0] == "qrow mid"
     assert page.get_attribute('[data-quota="default"] .qbar', "aria-label") == "5 h left"
-    page.reload()
+    reload(page, errors)
     page.wait_for_selector(".pcard")
     open_tab(page, "profiles")
     page.wait_for_selector('[data-quota="default"] .qrow')
@@ -1104,7 +1112,7 @@ def test_a_profile_whose_folder_is_gone(page_on_sandbox, tmp_path):
     """Its folder removed outside cc-profiles: every tab still renders, Profiles says what to do."""
     page, errors = page_on_sandbox
     shutil.rmtree(tmp_path / "sandbox" / ".claude-client")
-    page.reload()
+    reload(page, errors)
     page.wait_for_selector(".pcard")
     for tab in page.eval_on_selector_all("#tabs button[data-tab]", "bs => bs.map(b => b.dataset.tab)"):
         page.click(f'#tabs button[data-tab="{tab}"]')
@@ -1130,7 +1138,7 @@ def test_automatic_export_and_restore_from_it(page_on_sandbox, tmp_path):
     assert "Next" in page.inner_text("#exp-status")
     page.keyboard.press("Escape")
     shutil.rmtree(tmp_path / "sandbox" / ".claude-client")
-    page.reload()
+    reload(page, errors)
     page.wait_for_selector(".pcard")
     open_tab(page, "profiles")
     page.click("[data-prestore]")
