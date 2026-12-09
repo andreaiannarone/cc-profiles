@@ -1,6 +1,18 @@
 {
  "releases": [
   {
+   "version": "0.9.2",
+   "date": "2026-12-09",
+   "sections": [
+    {
+     "title": "Fixed",
+     "items": [
+      "About → Automatic export: **Export now** could show the results of the export before it for a moment, when the new one finished just as the page asked for its progress."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.9.1",
    "date": "2026-12-07",
    "sections": [
@@ -147,18 +159,6 @@
      "title": "Added",
      "items": [
       "**Linux app**: on Linux with a desktop, cc-profiles adds itself to the applications menu, with its icon, the first time it starts (or with `cc-profiles install-app`, or **Add to applications menu** in About). Clicking it starts cc-profiles if needed and shows the page in a window of its own, through Chrome, Chromium, Edge, Brave or Vivaldi in app mode, else the default browser. `cc-profiles uninstall` removes it."
-     ]
-    }
-   ]
-  },
-  {
-   "version": "0.8.2",
-   "date": "2026-11-18",
-   "sections": [
-    {
-     "title": "Added",
-     "items": [
-      "**Edit → Folder**: rename a profile's folder (`~/.claude-noa` → `~/.claude-clienti`). The paths Claude Code wrote into its files, its launcher or alias, `config.json` and the links of other profiles into it follow, and the dialog lists them while you type. Refused while a session is open in the profile; log in again with `/login` afterwards. One backup undoes it."
      ]
     }
    ]
