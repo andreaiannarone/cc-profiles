@@ -9,7 +9,7 @@
 Writes the animated logo of the page header (inside src/cc_profiles/static/index.html) and
 of the docs site (docs/_includes/logo.svg); the still SVGs of docs/assets (logo-mark, logo
 with its name, logo-light and logo-dark for the README, favicon); and the plugin's icon,
-plugin/.claude-plugin/icon.png, two profile cards in the mascot's colours but without the
+plugin/.claude-plugin/icon.png, the two c of the name in the mascot's blue, without the
 mascot: the Claude plugin directory refused both mascots (the orange and the blue one) as
 Claude's logo. The favicons served by the app and the Mac and Linux icon
 are drawn at run time from the same module (web.py, macapp.py). Standard library only.
@@ -99,43 +99,27 @@ def favicon_svg():
             + "".join(f"  {line}\n" for line in lines) + "</svg>\n")
 
 
-# The plugin's icon: a profile card (a picture and two lines of text, in white) in front of
-# another, moved CARD_SHIFT right and up, with a gap of background between them.
-CARD = (".#######.",
-        "#########",
-        "#oo######",
-        "#oo######",
-        "#########",
-        "#ooooo###",
-        "#########",
-        "#oooo####",
-        ".#######.")
-CARD_SHIFT = (4, -4)
+# The plugin's icon: the two c of the name, side by side, in the mascot's blue.
+LETTER_C = ("..####",
+            ".#####",
+            "##....",
+            "##....",
+            "##....",
+            "##....",
+            ".#####",
+            "..####")
+LETTER_GAP = 2
 
 
-def cards_grid():
-    """The two cards, 13 × 13: "#" and "o" the one in front, "b" the one behind. A pixel of
-    the one behind touching the one in front (corners too) is left out, as in pair_grid()."""
-    dx, dy = CARD_SHIFT
-    cells = {}
-    for y, row in enumerate(CARD):
-        for x, c in enumerate(row):
-            if c != ".":
-                cells[(x, y - dy)] = c
-    front = set(cells)
-    for y, row in enumerate(CARD):
-        for x, c in enumerate(row):
-            p = (x + dx, y)
-            if c != "." and not any((p[0] + i, p[1] + j) in front for i in (-1, 0, 1) for j in (-1, 0, 1)):
-                cells[p] = "b"
-    return tuple("".join(cells.get((x, y), ".") for x in range(len(CARD[0]) + dx))
-                 for y in range(len(CARD) - dy))
+def cc_grid():
+    """The two c, 14 × 8, "#" for the letters."""
+    return tuple(row + "." * LETTER_GAP + row for row in LETTER_C)
 
 
-def icon_png(cell=64, side=1024):
-    """The plugin's icon: the two cards, centred on the dark background, 1024 × 1024."""
-    grid = cards_grid()
-    colors = {"#": m.rgb(m.FRONT), "o": m.rgb(m.EYE), "b": m.rgb(m.BACK_DARK)}
+def icon_png(cell=56, side=1024):
+    """The plugin's icon: the two c, centred on the dark background, 1024 × 1024."""
+    grid = cc_grid()
+    colors = {"#": m.rgb(m.FRONT)}
     bg = m.rgb("#06080b")
     left, top = (side - len(grid[0]) * cell) // 2, (side - len(grid) * cell) // 2
     blank = bytes(bg) * side

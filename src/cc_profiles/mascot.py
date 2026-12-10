@@ -5,7 +5,7 @@
 A round sprout with two small leaves on a short stem, in blue: two of them, one behind the other, are the logo
 (two profiles). The favicons (web.py), the Mac and Linux app icon (macapp.py) and, through
 scripts/make_logo.py, the SVGs of the page header, the docs site and docs/assets, are all
-drawn from DRAWING; the plugin's icon (two profile cards) only takes its colours. A test
+drawn from DRAWING; the plugin's icon (the two c of the name) only takes its blue. A test
 checks that the generated files match.
 Imports nothing, so any module may use it.
 """
