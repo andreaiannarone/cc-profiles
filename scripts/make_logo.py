@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Andrea Iannarone
-"""Draw every logo file from the mascot in src/cc_profiles/mascot.py.
+"""Draw every logo file from the mascot in src/cc_profiles/mascot.py, and the plugin's icon.
 
     python scripts/make_logo.py           # write the files
     python scripts/make_logo.py --check   # exit 1 if one of them differs (a test runs this)
@@ -9,7 +9,9 @@
 Writes the animated logo of the page header (inside src/cc_profiles/static/index.html) and
 of the docs site (docs/_includes/logo.svg); the still SVGs of docs/assets (logo-mark, logo
 with its name, logo-light and logo-dark for the README, favicon); and the plugin's icon,
-plugin/.claude-plugin/icon.png. The favicons served by the app and the Mac and Linux icon
+plugin/.claude-plugin/icon.png, the two c of the name one behind the other, in the mascots'
+blues, without the mascot: the Claude plugin directory refused both mascots (the orange and the blue one) as
+Claude's logo. The favicons served by the app and the Mac and Linux icon
 are drawn at run time from the same module (web.py, macapp.py). Standard library only.
 """
 import os
@@ -97,19 +99,53 @@ def favicon_svg():
             + "".join(f"  {line}\n" for line in lines) + "</svg>\n")
 
 
-def icon_png(cell=64, margin=2):
-    """The plugin's icon: one mascot on the dark background, 1024 × 1024."""
-    grid = m.favicon_grid()
-    n = len(grid) + 2 * margin
-    colors = {"#": m.rgb(m.FRONT), "o": m.rgb(m.EYE)}
+# The plugin's icon: the two c of the name, one behind the other like the two mascots of the
+# logo: the one behind moved LETTER_SHIFT right and up, in the darker blue.
+LETTER_C = ("..####",
+            ".#####",
+            "##....",
+            "##....",
+            "##....",
+            "##....",
+            ".#####",
+            "..####")
+LETTER_SHIFT = (7, -3)
+
+
+def cc_grid():
+    """The two c, 13 × 11: "#" the one in front, "b" the one behind. A pixel of the one behind
+    touching the one in front (corners too) is left out, as in mascot.pair_grid()."""
+    dx, dy = LETTER_SHIFT
+    cells = {}
+    for y, row in enumerate(LETTER_C):
+        for x, c in enumerate(row):
+            if c != ".":
+                cells[(x, y - dy)] = "#"
+    front = set(cells)
+    for y, row in enumerate(LETTER_C):
+        for x, c in enumerate(row):
+            p = (x + dx, y)
+            if c != "." and not any((p[0] + i, p[1] + j) in front for i in (-1, 0, 1) for j in (-1, 0, 1)):
+                cells[p] = "b"
+    return tuple("".join(cells.get((x, y), ".") for x in range(len(LETTER_C[0]) + dx))
+                 for y in range(len(LETTER_C) - dy))
+
+
+def icon_png(cell=64, side=1024):
+    """The plugin's icon: the two c, centred on the dark background, 1024 × 1024."""
+    grid = cc_grid()
+    colors = {"#": m.rgb(m.FRONT), "b": m.rgb(m.BACK_DARK)}
     bg = m.rgb("#06080b")
+    left, top = (side - len(grid[0]) * cell) // 2, (side - len(grid) * cell) // 2
+    blank = bytes(bg) * side
     rows = []
-    for gy in range(n):
-        line = grid[gy - margin] if margin <= gy < n - margin else ""
-        row = b"".join(bytes(colors.get(line[gx - margin] if margin <= gx < n - margin and line else ".", bg)) * cell
-                       for gx in range(n))
-        rows += [b"\0" + row] * cell
-    side = n * cell
+    for py in range(side):
+        gy = (py - top) // cell
+        if py < top or gy >= len(grid):
+            rows.append(b"\0" + blank)
+            continue
+        row = b"".join(bytes(colors.get(c, bg)) * cell for c in grid[gy])
+        rows.append(b"\0" + bytes(bg) * left + row + bytes(bg) * (side - left - len(row) // 3))
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
