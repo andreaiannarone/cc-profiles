@@ -16,7 +16,7 @@ The code is one module per area. Each module imports only from the ones above it
 
 | Module | Responsibility |
 |---|---|
-| `mascot.py` | the mascot's drawing and colours, the one source of every logo and icon: the favicons (`web.py`), the Mac and Linux icon (`macapp.py`), and the SVGs and plugin icon `scripts/make_logo.py` writes. Imports nothing |
+| `mascot.py` | the mascot's drawing and colours, the one source of every logo and icon: the favicons (`web.py`), the Mac and Linux icon (`macapp.py`), and the SVGs `scripts/make_logo.py` writes (the plugin icon, two profile cards, only takes its colours). Imports nothing |
 | `byfolder.py` | rule matching (`match_rule()`, `san()`), `cc-profiles which` and `shell-init`. Imports nothing from the package, so `which` starts fast on every `claude` launch |
 | `core.py` | paths and constants, `san()`, atomic `write_text()`, `cached_read()`, config loading and first-run detection, `Backup` and failed-operation handling, tool lookup, settings files, running sessions |
 | `folders.py` | Choose…: the system's folder dialog (`osascript`, `zenity`, `kdialog`) and the folder listing of the page's own browser (read-only) |
