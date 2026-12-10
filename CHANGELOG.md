@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
-- The plugin's icon shows the two c of the name in place of the mascot: the Claude plugin directory took the mascot for Claude's logo.
+- The plugin's icon shows the two c of the name, one behind the other like the two mascots, in place of the mascot: the Claude plugin directory took the mascot for Claude's logo.
 
 ## [0.9.4] - 2026-12-09
 

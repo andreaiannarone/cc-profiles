@@ -9,8 +9,8 @@
 Writes the animated logo of the page header (inside src/cc_profiles/static/index.html) and
 of the docs site (docs/_includes/logo.svg); the still SVGs of docs/assets (logo-mark, logo
 with its name, logo-light and logo-dark for the README, favicon); and the plugin's icon,
-plugin/.claude-plugin/icon.png, the two c of the name in the mascot's blue, without the
-mascot: the Claude plugin directory refused both mascots (the orange and the blue one) as
+plugin/.claude-plugin/icon.png, the two c of the name one behind the other, in the mascots'
+blues, without the mascot: the Claude plugin directory refused both mascots (the orange and the blue one) as
 Claude's logo. The favicons served by the app and the Mac and Linux icon
 are drawn at run time from the same module (web.py, macapp.py). Standard library only.
 """
@@ -99,7 +99,8 @@ def favicon_svg():
             + "".join(f"  {line}\n" for line in lines) + "</svg>\n")
 
 
-# The plugin's icon: the two c of the name, side by side, in the mascot's blue.
+# The plugin's icon: the two c of the name, one behind the other like the two mascots of the
+# logo: the one behind moved LETTER_SHIFT right and up, in the darker blue.
 LETTER_C = ("..####",
             ".#####",
             "##....",
@@ -108,18 +109,32 @@ LETTER_C = ("..####",
             "##....",
             ".#####",
             "..####")
-LETTER_GAP = 2
+LETTER_SHIFT = (7, -3)
 
 
 def cc_grid():
-    """The two c, 14 × 8, "#" for the letters."""
-    return tuple(row + "." * LETTER_GAP + row for row in LETTER_C)
+    """The two c, 13 × 11: "#" the one in front, "b" the one behind. A pixel of the one behind
+    touching the one in front (corners too) is left out, as in mascot.pair_grid()."""
+    dx, dy = LETTER_SHIFT
+    cells = {}
+    for y, row in enumerate(LETTER_C):
+        for x, c in enumerate(row):
+            if c != ".":
+                cells[(x, y - dy)] = "#"
+    front = set(cells)
+    for y, row in enumerate(LETTER_C):
+        for x, c in enumerate(row):
+            p = (x + dx, y)
+            if c != "." and not any((p[0] + i, p[1] + j) in front for i in (-1, 0, 1) for j in (-1, 0, 1)):
+                cells[p] = "b"
+    return tuple("".join(cells.get((x, y), ".") for x in range(len(LETTER_C[0]) + dx))
+                 for y in range(len(LETTER_C) - dy))
 
 
-def icon_png(cell=56, side=1024):
+def icon_png(cell=64, side=1024):
     """The plugin's icon: the two c, centred on the dark background, 1024 × 1024."""
     grid = cc_grid()
-    colors = {"#": m.rgb(m.FRONT)}
+    colors = {"#": m.rgb(m.FRONT), "b": m.rgb(m.BACK_DARK)}
     bg = m.rgb("#06080b")
     left, top = (side - len(grid[0]) * cell) // 2, (side - len(grid) * cell) // 2
     blank = bytes(bg) * side
