@@ -22,9 +22,9 @@ TYPES = {"enum": "string, one of:", "bool": "Boolean", "string": "string, any te
          "list": "array of strings", "other": "object with keys"}
 
 
-def entry(key, kind, scope, values=(), extra=""):
+def entry(key, kind, scope, values=(), extra="", default="unset"):
     return key, scope, (f"### `{key}`\n\nWhat it does. {extra}\n\n* **Scope**: [`{scope}`](#scopes)\n* **Type**: {TYPES[kind]}\n"
-                        + "".join(f'  * `"{v}"`: a value\n' for v in values) + "* **Default**: unset\n\n")
+                        + "".join(f'  * `"{v}"`: a value\n' for v in values) + "* **Default**: " + default + "\n\n")
 
 
 def settings_page(change=None, drop=(), extra=()):
@@ -88,6 +88,12 @@ def test_reports_values_types_moves_and_missing_keys(tmp_path):
     assert "`copyOnSelect` (Copy on select): moved: it is now in settings.json" in out
     assert "`awaySummaryEnabled` (Session recap): missing from the settings reference" in out
     assert f"Unchanged: {len(SETTING_FIELDS) - 5} of {len(SETTING_FIELDS)} fields" in out
+
+
+def test_reports_a_default_that_changed(tmp_path):
+    page = settings_page(drop=("showTurnDuration",), extra=[entry("showTurnDuration", "bool", "Any file", default="`false`")])
+    r = run(tmp_path / "docs", page)
+    assert r.returncode == 1 and "(Show turn duration): the default is now `false`" in r.stdout
 
 
 def test_values_left_out_on_purpose_are_not_new(tmp_path):

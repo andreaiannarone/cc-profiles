@@ -186,6 +186,9 @@ def check_field(fd, docs):
         removed = [v for v in ours if v not in entry["values"]]
         out += [f"new values {fmt(added)}"] if added else []
         out += [f"values no longer listed {fmt(removed)}"] if removed else []
+    default = re.search(r"^\* \*\*Default\*\*: `(true|false)`", entry["text"], re.M)
+    if default and fd["type"] == "bool" and fd.get("default") is not (default.group(1) == "true"):
+        out.append(f"the default is now `{default.group(1)}`")
     return out
 
 

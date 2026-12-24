@@ -127,6 +127,34 @@ def test_a_setting_that_left_claude_json_is_read_there_and_saved_in_settings(hom
     assert home.snapshot() == before
 
 
+def test_sandbox_lists_are_edited_one_entry_per_line(home, app_factory):
+    basic_home(home)
+    extra = {"path": "~/Reports", "access": "write"}
+    home.json(".claude/settings.json", {"sandbox": {"filesystem": {"ask": ["~/Notes", extra]}, "ripgrep": {"command": "rg"}}})
+    before = home.snapshot()
+    app = app_factory()
+    P = "/api/settings/fields"
+    sandbox = lambda d=".claude": json.loads(home.path(f"{d}/settings.json").read_text()).get("sandbox")
+
+    app.post(P, {"profile": "default", "values": {
+        "sandbox.enabled": True, "sandbox.network.allowedDomains": [" registry.npmjs.org ", "", "registry.npmjs.org"],
+        "sandbox.filesystem.ask": ["~/Notes", "~/Documents", extra]}})
+    assert sandbox() == {"enabled": True, "network": {"allowedDomains": ["registry.npmjs.org"]}, "ripgrep": {"command": "rg"},
+                         "filesystem": {"ask": ["~/Notes", "~/Documents", extra]}}
+    # an empty list goes away, with the objects it leaves empty
+    app.post(P, {"profile": "default", "values": {"sandbox.network.allowedDomains": ["  "]}})
+    assert "network" not in sandbox()
+    for bad in ("~/x", [1], ["a\nb"], [extra]):  # an object only where Claude Code takes one
+        assert "Invalid" in app.post_error(P, {"profile": "default", "values": {"sandbox.filesystem.allowWrite": bad}})
+    r = app.post("/api/settings/field/all", {"profile": "default", "key": "sandbox.filesystem.ask"})
+    assert "set to 3 entries" in r["message"] and sandbox(".claude-work") == {"filesystem": {"ask": ["~/Notes", "~/Documents", extra]}}
+    same = {s["key"]: s["same"] for s in app.get("/api/compare?a=default&b=work")["settings"]}
+    assert same["sandbox.filesystem.ask"] and not same["sandbox.enabled"]
+
+    app.restore_all()
+    assert home.snapshot() == before
+
+
 def test_several_settings_saved_at_once_in_one_backup(home, app_factory):
     basic_home(home)
     home.json(".claude/settings.json", {"model": "opus"})

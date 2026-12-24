@@ -56,6 +56,17 @@ The same settings as the `/config` panel of Claude Code, in groups, plus two tha
 | **Notifications and updates** | | |
 | Notifications | `preferredNotifChannel` ² | `auto`, `iterm2`, `terminal_bell`, `iterm2_with_bell`, `kitty`, `ghostty`, `notifications_disabled` |
 | Auto-update channel | `autoUpdatesChannel` | `latest`, `stable` |
+| **Sandbox** (the same as `/sandbox`, for every project of the profile) | | |
+| Sandbox shell commands | `sandbox.enabled` | on/off |
+| Allow sandboxed commands without asking | `sandbox.autoAllowBashIfSandboxed` | on/off |
+| Let Claude retry outside the sandbox | `sandbox.allowUnsandboxedCommands` | on/off, on by default |
+| Refuse to start without the sandbox | `sandbox.failIfUnavailable` | on/off |
+| Commands outside the sandbox | `sandbox.excludedCommands` | a list, one per line |
+| Ask before using | `sandbox.filesystem.ask` | a list of paths; entries with options (`access`, `reason`…) are kept and edited in the advanced editor |
+| Can also write to, Never write to | `sandbox.filesystem.allowWrite`, `denyWrite` | lists of paths |
+| Never read, Can read anyway | `sandbox.filesystem.denyRead`, `allowRead` | lists of paths |
+| Domains it can reach, Domains it never reaches | `sandbox.network.allowedDomains`, `deniedDomains` | lists of domains |
+| Block every other domain | `sandbox.network.strictAllowlist` | on/off |
 | **Commits and pull requests** | | |
 | Commit attribution | `attribution.commit` | on/off, on by default: off saves an empty text (no attribution), on removes the key; a custom text counts as on and is kept |
 | Pull request attribution | `attribution.pr` | on/off, the same way |
@@ -67,6 +78,8 @@ The same settings as the `/config` panel of Claude Code, in groups, plus two tha
 ¹ Kept in the profile's `.claude.json`, as `/config` does, not in `settings.json`. Claude Code re-reads that file before it writes it, so a change made here is not lost; an open session picks it up when it restarts.
 ² Claude Code moved this setting from `.claude.json` to `settings.json`. A value an older version left in `.claude.json` still counts while no settings file has the key, so it is shown; a change is saved in `settings.json`, and × removes both.
 ³ Read from a settings file that has it, otherwise from `.claude.json`, where `/config` writes it.
+
+In the sandbox lists a path is absolute (`/tmp/build`), from your home folder (`~/.kube`) or, with no prefix, from the profile's folder. The sandbox works on macOS, Linux and WSL2 and is a safety net against mistakes, not a security boundary: see Claude Code's [sandboxing](https://code.claude.com/docs/en/sandboxing) page. Its other settings (credentials, proxy, sockets) are in the advanced editor.
 
 Settings that `/config` turns on by removing the key (Thinking mode, Prompt suggestions, Session recap, Artifacts) are removed here too when you turn them on, and so is **Turn off all hooks** when you turn it off. The model is picked with `/model` in Claude Code, so it is not listed here. Effort level and the renderer are not in `/config` either: edit them in the advanced editor.
 

@@ -135,6 +135,35 @@ SETTING_FIELDS = [
     {"group": "Notifications and updates", "key": "autoUpdatesChannel", "type": "select", "default": "latest", "label": "Auto-update channel",
      "help": "Latest releases, or the stable ones that have been out for a while",
      "options": [("latest", "Latest"), ("stable", "Stable")]},
+    # the sandbox of Claude's shell commands (/sandbox). A "list" is edited one entry per line;
+    # "objects" entries (sandbox.filesystem.ask takes some, with a path) are kept as they are.
+    dict(_OFF, group="Sandbox", key="sandbox.enabled", label="Sandbox shell commands",
+         help="Limits what Claude's commands can write and connect to: a safety net against mistakes, not a security boundary"),
+    dict(_OFF, group="Sandbox", key="sandbox.autoAllowBashIfSandboxed", label="Allow sandboxed commands without asking",
+         help="Most commands that run in the sandbox skip the permission prompt"),
+    dict(_ON, group="Sandbox", key="sandbox.allowUnsandboxedCommands", label="Let Claude retry outside the sandbox",
+         help="After the sandbox blocks a command; off is strict mode"),
+    dict(_OFF, group="Sandbox", key="sandbox.failIfUnavailable", label="Refuse to start without the sandbox",
+         help="Otherwise, where the sandbox cannot start, commands run without it"),
+    {"group": "Sandbox", "key": "sandbox.excludedCommands", "type": "list", "label": "Commands outside the sandbox",
+     "help": "One per line; without a * only that exact command", "placeholder": "docker *"},
+    {"group": "Sandbox", "key": "sandbox.filesystem.ask", "type": "list", "objects": True, "label": "Ask before using",
+     "help": "Folders and files a command can use only after you allow them (Claude Code 2.1.354 or later)",
+     "placeholder": "~/Documents"},
+    {"group": "Sandbox", "key": "sandbox.filesystem.allowWrite", "type": "list", "label": "Can also write to",
+     "help": "Besides the project and the temporary folder", "placeholder": "~/.kube"},
+    {"group": "Sandbox", "key": "sandbox.filesystem.denyWrite", "type": "list", "label": "Never write to",
+     "help": "Even inside a folder it can write to", "placeholder": "/usr/local/bin"},
+    {"group": "Sandbox", "key": "sandbox.filesystem.denyRead", "type": "list", "label": "Never read",
+     "help": "Besides the credentials Claude Code already hides, such as ~/.ssh", "placeholder": "~/Private"},
+    {"group": "Sandbox", "key": "sandbox.filesystem.allowRead", "type": "list", "label": "Can read anyway",
+     "help": "Exceptions inside a folder that is never read", "placeholder": "~/Private/public"},
+    {"group": "Sandbox", "key": "sandbox.network.allowedDomains", "type": "list", "label": "Domains it can reach",
+     "help": "Without asking; *.example.com for the subdomains", "placeholder": "registry.npmjs.org"},
+    {"group": "Sandbox", "key": "sandbox.network.deniedDomains", "type": "list", "label": "Domains it never reaches",
+     "help": "Even when the list above allows them", "placeholder": "*.example.com"},
+    dict(_OFF, group="Sandbox", key="sandbox.network.strictAllowlist", label="Block every other domain",
+         help="Instead of asking about domains that are not in the list"),
     # commits and pull requests: a switch. Off is an empty text, which Claude Code reads as
     # "no attribution"; on is the key's absence, its own attribution. A custom text counts as on and is kept.
     {"group": "Commits and pull requests", "key": "attribution.commit", "type": "bool", "default": True, "off_value": "",
@@ -360,6 +389,22 @@ def setting_field(key):
     return fd
 
 
+def check_list(fd, value):
+    """A list setting: one text per entry, without blanks and repeats (None when none is left).
+    Where Claude Code also takes objects with a path, those pass as they are."""
+    if not isinstance(value, list):
+        raise ApiError("Invalid value: expected a list")
+    out = []
+    for item in value:
+        if isinstance(item, str) and "\n" not in item:
+            item = item.strip()
+        elif not (fd.get("objects") and isinstance(item, dict) and isinstance(item.get("path"), str)):
+            raise ApiError(f"Invalid entry in {fd['label'].lower()}: write one per line")
+        if item and item not in out:
+            out.append(item)
+    return out or None
+
+
 def check_setting_value(fd, prof, value):
     """The value to write (None removes the setting), checked against the field's type."""
     if value is None:
@@ -375,6 +420,8 @@ def check_setting_value(fd, prof, value):
     if fd["type"] == "number":
         if not isinstance(value, int) or isinstance(value, bool) or value < 1:
             raise ApiError("Invalid value: expected a whole number greater than zero")
+    if fd["type"] == "list":
+        value = check_list(fd, value)
     if fd["type"] == "text":
         value = str(value).strip() or None
     if fd.get("drop_default") and value == fd.get("default"):
@@ -437,6 +484,8 @@ def show_value(fd, prof, value):
         return "none"
     if isinstance(value, bool):
         return "on" if value else "off"
+    if isinstance(value, list):
+        return f"{len(value)} entr{'y' if len(value) == 1 else 'ies'}"
     opt = next((o for o in field_options(fd, prof, value) or [] if o["value"] == value), None)
     return opt["label"] if opt else json.dumps(value, ensure_ascii=False)
 

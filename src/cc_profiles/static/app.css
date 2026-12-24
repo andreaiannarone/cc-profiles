@@ -442,6 +442,7 @@ ul.steps { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--
 .srow .v .sdesc { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
 .srow .v .sdesc:empty { display: none; }
 .srow .v input.text { flex: 1; min-width: 0; }
+.srow .v .slist { flex: 1 1 100%; min-width: 0; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
 .srow .v .src { font-size: 11.5px; }
 .srow .o { font-size: 12.5px; color: var(--muted); display: grid; gap: 3px; }
 .srow .o div { display: flex; gap: 6px; align-items: center; }

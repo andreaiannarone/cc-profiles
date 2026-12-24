@@ -1088,6 +1088,27 @@ def test_share_a_projects_memory_with_another_profile(page_on_sandbox):
     assert errors == []
 
 
+def test_edit_a_sandbox_list_in_settings(page_on_sandbox, tmp_path):
+    page, errors = page_on_sandbox
+    path = tmp_path / "sandbox" / ".claude" / "settings.json"
+    kept = {"path": "~/Reports", "access": "write"}
+    path.write_text(json.dumps(dict(json.loads(path.read_text()), sandbox={"filesystem": {"ask": [kept, "~/Notes"]}})))
+    open_tab(page, "settings")
+    box = '[data-sfield="sandbox.filesystem.ask"]'
+    page.wait_for_selector(box)
+    assert page.input_value(box) == "~/Notes"
+    assert "1 entry with options, kept" in page.inner_text('[data-srow="sandbox.filesystem.ask"]')
+    page.fill(box, "~/Notes\n~/Documents\n")
+    assert page.is_visible("#gen-bar")
+    page.fill(box, "~/Notes")  # undone by hand: nothing to save
+    assert not page.is_visible("#gen-bar")
+    page.fill(box, "~/Notes\n~/Documents\n")
+    page.click("#gen-save")
+    page.wait_for_function("() => document.querySelector('#gen-bar')?.hidden")
+    assert json.loads(path.read_text())["sandbox"]["filesystem"]["ask"] == ["~/Notes", "~/Documents", kept]
+    assert errors == []
+
+
 def test_fix_a_memory_index_from_the_page(page_on_sandbox, tmp_path):
     page, errors = page_on_sandbox
     folder = next(p for p in (tmp_path / "sandbox" / ".claude" / "projects").glob("*code-personal-blog"))
