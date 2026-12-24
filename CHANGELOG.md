@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-24
+
 ### Added
 - Memories: how long `MEMORY.md` is, and a warning when Claude Code does not load all of it (it reads the first 200 lines or 25 KB), with the memories left out. The project list marks it **index too long**, and Health reports it.
 - Memories: **Fix index…** removes the lines of `MEMORY.md` that list files that do not exist and adds the memories it does not list, in one step with its backup.
@@ -635,7 +637,8 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
-[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.4...HEAD
+[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.5...HEAD
+[0.9.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.1...v0.9.2
