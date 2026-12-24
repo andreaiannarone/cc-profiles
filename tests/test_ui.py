@@ -1088,6 +1088,23 @@ def test_share_a_projects_memory_with_another_profile(page_on_sandbox):
     assert errors == []
 
 
+def test_fix_a_memory_index_from_the_page(page_on_sandbox, tmp_path):
+    page, errors = page_on_sandbox
+    folder = next(p for p in (tmp_path / "sandbox" / ".claude" / "projects").glob("*code-personal-blog"))
+    index = folder / "memory" / "MEMORY.md"
+    index.write_text(index.read_text() + "- [Gone](gone.md) — deleted\n" + "- filler\n" * 210)
+    open_tab(page, "memories")
+    page.click('[data-mproj]:has-text("code/personal/blog")')
+    page.wait_for_selector("#mfix")
+    assert "Claude Code does not load its last" in page.inner_text(".memindex")
+    assert page.is_visible('[data-mproj]:has-text("code/personal/blog") .badge.b-warn')
+    page.click("#mfix")
+    page.click('.modal button:has-text("Fix index")')
+    page.wait_for_function("() => !document.querySelector('#mfix')")
+    assert "gone.md" not in index.read_text() and "of 200 lines" in page.inner_text(".memindex")
+    assert errors == []
+
+
 def test_closing_move_memory_while_it_loads_projects(page_on_sandbox):
     """Move memory…: another profile picked and the dialog closed before its projects arrive."""
     page, errors = page_on_sandbox

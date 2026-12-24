@@ -11,10 +11,13 @@ Claude Code's auto-memory saves notes in `projects/<name>/memory/`, one Markdown
 
 Pick a profile and a project in the list (on the left, or above on a phone). By default only projects with memories are listed; tick *also show projects without memories* to see every project, for example to pick a destination.
 
-Each memory shows its name, type (`user`, `feedback`, `project`, `reference`) and description, taken from the file's frontmatter. Two problems are flagged:
+Each memory shows its name, type (`user`, `feedback`, `project`, `reference`) and description, taken from the file's frontmatter. Three problems are flagged:
 
 - **not in MEMORY.md**: the file exists but the index does not list it, so Claude may never read it.
 - **MEMORY.md lists files that do not exist**: the index points to a deleted file.
+- **index too long**: Claude Code loads only the first 200 lines or 25 KB of `MEMORY.md`, whichever comes first. The page shows how long it is, and which memories are listed only after that point: Claude does not know they exist. Merge or delete some, or shorten their lines.
+
+**Fix index…** settles the first two at once: it removes the lines that list only files that do not exist, and adds a line for each memory that is not listed, from its name and description. The other lines stay as they are, and the previous file goes to a backup.
 
 ## Edit
 

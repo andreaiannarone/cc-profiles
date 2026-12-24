@@ -19,8 +19,8 @@ The UI talks to the server through a small JSON API. It is an internal API, made
 | `GET /api/profiles` | | profiles with label, command, folder, email, `github` (the active GitHub account), counts, `primary`, `active` |
 | `GET /api/projects` | | every project: real path, `exists`, expected profile, per-profile counts, `issues` |
 | `GET /api/candidates` | `name`, `fresh` (`1` to search again; otherwise the search of the last minute is reused) | up to 10 folders with that name under the search roots |
-| `GET /api/memory/projects` | `profile` | the profile's projects with memory and conversation counts |
-| `GET /api/memory/list` | `profile`, `project` | memories with name, type, description, `indexed`; `missing` index entries; `sharing`: `from` (the profile whose memory this one uses), `with` (the profiles using this one's), `others` |
+| `GET /api/memory/projects` | `profile` | the profile's projects with memory and conversation counts; `index_over` when `MEMORY.md` is longer than what Claude Code loads |
+| `GET /api/memory/list` | `profile`, `project` | memories with name, type, description, `indexed`; `missing` index entries; `index`: `lines` and `bytes` of `MEMORY.md`, `cut` (lines past what Claude Code loads, `max_lines` or `max_bytes`), `lost` (memories only those list); `sharing`: `from` (the profile whose memory this one uses), `with` (the profiles using this one's), `others` |
 | `GET /api/memory/file` | `profile`, `project`, `file` | `{content}` |
 | `GET /api/projects/share-plan` | `profile`, `project`, `from` | what sharing `from`'s folder of the project with `profile` does: `conversations` and `memories` of its own that join, `conflicts`, `theirs` (conversations already there), `active` |
 | `GET /api/conversations/continue-plan` | `profile`, `project`, `session`, `to` | `{shared, holder, holder_label, recent}`: whether `to` sees the conversation already, who holds the project's folder, and whether it was written in the last 2 minutes |
@@ -116,6 +116,7 @@ Issue kinds in `/api/projects`: `orphan` (folder gone), `profile` (content in a 
 | `POST /api/memory/delete` | `profile`, `project`, `file` |
 | `POST /api/projects/share` | `profile`, `project`, `from`, `shared` (`false`: `profile` gets its own copy again, `from` not needed) |
 | `POST /api/conversations/continue` | `profile`, `project`, `session`, `to`, `share` (bool: share the project first when `to` does not see it): links the file snapshots, opens a terminal with `claude --resume` in `to` |
+| `POST /api/memory/index-fix` | `profile`, `project`: removes the lines of `MEMORY.md` that list only missing files, adds the memories it does not list |
 | `POST /api/memory/share` | `profile`, `project`, `from`, `shared` (`false` separates: `from` not needed) |
 | `POST /api/conversations/move` | `profile`, `project`, `session`, `to`: one conversation and its file snapshots |
 | `POST /api/conversations/delete` | `profile`, `project`, `session` |

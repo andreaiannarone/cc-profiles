@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Memories: how long `MEMORY.md` is, and a warning when Claude Code does not load all of it (it reads the first 200 lines or 25 KB), with the memories left out. The project list marks it **index too long**, and Health reports it.
+- Memories: **Fix index…** removes the lines of `MEMORY.md` that list files that do not exist and adds the memories it does not list, in one step with its backup.
+
 ### Changed
 - Commands: the commands and skills built into Claude Code come from its documentation (2.1.358), with the new ones (`/changelog`, `/deep-research`, `/notifications`, `/ship`, `/slides`, `/steward`, `/whiteboard`…) and what each one takes. Claude Code no longer ships readable code, so the list could not be read from the installed version any more and had stopped at 2.1.326.
 - Hooks: the new events `Interrupt` and `PreSkillShellCommand`. Agents: the effort **Extra high**.
