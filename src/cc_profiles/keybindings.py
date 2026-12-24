@@ -16,9 +16,9 @@ from .settings import no_targets, plan_message
 # a block per context; an action, "command:<name>" to run a slash command, or null to
 # unbind the key. The contexts come from Claude Code (KEYBINDINGS_SCHEMA_VERSION): an
 # unknown one is only a warning, as in Claude Code. The file is edited whole, as JSON.
-KEYBINDINGS_SCHEMA_VERSION = "2.1.325"
-CONTEXTS = ["Global", "Chat", "Autocomplete", "Confirmation", "Help", "ProactivityMenu", "Transcript", "HistorySearch",
-            "Task", "ThemePicker", "Settings", "Tabs", "Attachments", "Footer", "AbovePrompt", "AbovePromptInput",
+KEYBINDINGS_SCHEMA_VERSION = "2.1.358"
+CONTEXTS = ["Global", "Chat", "Autocomplete", "Confirmation", "Help", "PermissionPrompt", "ProactivityMenu", "Transcript",
+            "HistorySearch", "Task", "ThemePicker", "Settings", "Tabs", "Attachments", "Footer", "AbovePrompt", "AbovePromptInput",
             "AbovePromptSelect", "Pane", "PaneField", "MessageSelector", "DiffDialog", "DiffPanel", "FeedbackSurvey",
             "SessionTabs", "ModelPicker", "EffortSlider", "Select", "Plugin", "Scroll", "Agents"]
 TEMPLATE = {"bindings": [{"context": "Chat", "bindings": {}}]}

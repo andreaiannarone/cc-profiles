@@ -11,6 +11,7 @@ import urllib.request
 
 import pytest
 
+from cc_profiles import usage
 from conftest import san
 from helpers import basic_home
 
@@ -43,7 +44,7 @@ M = 1_000_000
 
 def test_usage_is_counted_once_per_reply_and_priced(home, app_factory):
     basic_home(home)
-    big = reply_line("msg-a", 0.01, inp=M, out=M, cw=M, cr=M)  # sonnet 5.5: 2 + 10 + 2.50 + 0.20 = $14.70
+    big = reply_line("msg-a", 0.01, inp=M, out=M, cw=M, cr=M)  # sonnet 5.5: 2 + 10 + 2.50 + 0.10 = $14.60
     add_lines(home, "", "code/work/api", "s-use", [
         big, big,  # Claude Code writes one line per content block of the same reply
         reply_line("msg-a", 0.01, inp=M, out=10, cw=M, cr=M),  # a mid-stream line: the one with more output wins
@@ -65,7 +66,7 @@ def test_usage_is_counted_once_per_reply_and_priced(home, app_factory):
     t = r["totals"]
     assert t["replies"] == 7  # a, b, c, e, f twice (two requests), w
     assert (t["input"], t["output"], t["cache_write"], t["cache_read"]) == (3 * M + 100, 3 * M + 50, 2 * M, M)
-    assert t["cost"] == pytest.approx(14.70 + 5 + 4 + 15 + 15 + 25)
+    assert t["cost"] == pytest.approx(14.60 + 5 + 4 + 15 + 15 + 25)
     assert t["unpriced_tokens"] == 150 and t["cache_read_share"] == pytest.approx(M / (6 * M + 100), abs=1e-4)
     assert len(r["daily"]) == 30 and r["daily"][-1]["date"] == time.strftime("%Y-%m-%d")
     assert r["start"] == r["daily"][0]["date"] and r["end"] == r["daily"][-1]["date"]
@@ -81,7 +82,7 @@ def test_usage_is_counted_once_per_reply_and_priced(home, app_factory):
 
     work = app.get("/api/usage?profile=work&days=7")  # alone, work counts its copy of msg-a
     assert work["totals"]["replies"] == 2 and "profiles" not in work and len(work["daily"]) == 7
-    assert work["totals"]["cost"] == pytest.approx(14.70 + 25)
+    assert work["totals"]["cost"] == pytest.approx(14.60 + 25)
     assert app.get("/api/usage?profile=default&days=90")["totals"]["replies"] == 7  # msg-d is 40 days old
     assert app.get("/api/usage")["days"] == 30  # all profiles, 30 days by default
     assert home.snapshot() == before  # read-only
@@ -90,6 +91,22 @@ def test_usage_is_counted_once_per_reply_and_priced(home, app_factory):
     # a new reply is read on the next request: the cache follows the file
     add_lines(home, "work", "code/work/api", "s-use-work", [reply_line("msg-new", 0, model="claude-haiku-4-5", inp=10)])
     assert app.get("/api/usage?profile=work&days=7")["totals"]["replies"] == 3
+
+
+@pytest.mark.parametrize("model, family", [
+    ("claude-opus-5-6", "Opus 5.5 and 5.6"), ("claude-opus-5-5", "Opus 5.5 and 5.6"), ("claude-opus-5", "Opus 4.5–5"),
+    ("claude-opus-5-20260401", "Opus 4.5–5"), ("claude-sonnet-5-6", "Sonnet 5.5 and 5.6"), ("claude-sonnet-5", "Sonnet 5"),
+    ("claude-haiku-5-5", "Haiku 5.5"), ("claude-haiku-4-5", "Haiku 4.5"), ("claude-fable-5-2", "Fable / Mythos 5.2"),
+    ("claude-fable-5-1", "Fable / Mythos 5.1"), ("claude-fable-5-20260401", "Fable / Mythos 5"),  # a date is not a version
+])
+def test_each_model_has_the_price_of_its_own_version(model, family):
+    assert usage.price_of(model)[0] == family
+
+
+def test_a_long_prompt_costs_more_on_haiku_5_5():
+    assert usage.reply_cost("claude-haiku-5-5", 100000, 0, 0, 0, 0) == pytest.approx(0.01)
+    assert usage.reply_cost("claude-haiku-5-5", 100000, 1000, 0, 0, 100000) == pytest.approx(5 * (0.01 + 0.0005 + 0.001))
+    assert usage.reply_cost("claude-sonnet-5-6", 200000, 0, 0, 0, 0) == pytest.approx(0.4)
 
 
 def test_usage_counts_subagent_conversations(home, app_factory):

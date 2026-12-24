@@ -69,3 +69,42 @@ def test_compare_two_profiles(home, app_factory):
     assert "secret-zebra" not in json.dumps(c)
     assert "two different profiles" in app.request("/api/compare?a=work&b=work")[1]["error"]
     assert home.snapshot() == before
+
+
+def test_compare_hooks_commands_shortcuts_and_status_line(home, app_factory):
+    basic_home(home)
+    hook = {"type": "command", "command": "npx prettier"}
+    both = {"type": "command", "command": "say done"}
+    home.json(".claude/settings.json", {"hooks": {"Stop": [{"hooks": [both]}],
+                                                  "PostToolUse": [{"matcher": "Edit", "hooks": [hook]}]}})
+    home.json(".claude-work/settings.local.json", {"hooks": {"Stop": [{"hooks": [both]}]}})
+    home.write(".claude/commands/git/commit.md", "Commit.\n")
+    home.write(".claude/commands/ship-it.md", "Ship.\n")
+    home.write(".claude-work/commands/ship-it.md", "Ship later.\n")
+    home.json(".claude-work/keybindings.json", {"bindings": [{"context": "Chat", "bindings": {"ctrl+u": None}}]})
+    before = home.snapshot()
+    app = app_factory()
+    get = lambda: app.get("/api/compare?a=default&b=work")
+
+    c = get()
+    assert [(h["event"], h["matcher"], h["text"]) for h in c["hooks"]["only_a"]] == [("PostToolUse", "Edit", "npx prettier")]
+    assert c["hooks"]["only_b"] == [] and c["hooks"]["both"] == 1  # the same hook, in another file
+    assert [x["slash"] for x in c["commands"]["only_a"]] == ["/git:commit"]
+    assert [(x["slash"], x["same"]) for x in c["commands"]["both"]] == [("/ship-it", False)]
+    assert (c["keybindings"]["a_exists"], c["keybindings"]["b"], c["keybindings"]["same"]) == (False, 1, False)
+    assert c["statusline"] == {"a": "off", "b": "off", "same": True}
+    assert home.snapshot() == before
+
+    h = c["hooks"]["only_a"][0]
+    app.post("/api/hooks/copy", {"profile": "default", "to": "work", "at": {k: h[k] for k in ("file", "event", "group", "index", "fp")}})
+    app.post("/api/statusline", {"profile": "default", "mode": "custom", "command": "echo hi"})
+    assert get()["statusline"] == {"a": "custom", "b": "off", "same": False}
+    r = app.post("/api/statusline/copy", {"profile": "default", "to": "work"})
+    assert r["message"] == "Work now has Default's status line."
+    assert "already has it" in app.post_error("/api/statusline/copy", {"profile": "default", "to": "work"})
+    assert "another profile" in app.post_error("/api/statusline/copy", {"profile": "work", "to": "work"})
+    c = get()
+    assert c["statusline"]["same"] and c["hooks"]["only_a"] == [] and c["hooks"]["both"] == 2
+
+    app.restore_all()
+    assert home.snapshot() == before

@@ -443,6 +443,48 @@ def test_move_merges_history_without_duplicates(home, app_factory):
 
 
 # --- shared memory ------------------------------------------------------------------------
+def test_memory_index_is_measured_and_fixed(home, app_factory):
+    basic_home(home)
+    api = san(home.path("code/work/api"))
+    md = f".claude/projects/{api}/memory"
+    long_index = ["# Index", "", "- [Gone](gone.md) — deleted", "- [Docs](https://example.com/a.md) — a link, not a memory"]
+    long_index += [f"- note {i}" for i in range(200)]
+    home.write(f"{md}/MEMORY.md", "\n".join(long_index + ["- [notes](api-notes.md) — the api uses postgres"]) + "\n")
+    home.write(f"{md}/loose.md", "---\nname: Loose end\ndescription: not listed\n---\nx\n")
+    before = home.snapshot()
+    app = app_factory()
+    L = f"/api/memory/list?profile=default&project={api}"
+
+    d = app.get(L)
+    assert d["missing"] == ["gone.md"] and [i["file"] for i in d["items"] if not i["indexed"]] == ["loose.md"]
+    assert (d["index"]["lines"], d["index"]["cut"], d["index"]["lost"]) == (205, 5, ["api-notes.md"])
+    assert {p["name"]: p["index_over"] for p in app.get("/api/memory/projects?profile=default")}[api] is True
+    texts = [c["text"] for p in app.get("/api/health") if p["id"] == "default" for c in p["checks"]]
+    assert f"Index of {api}: Claude Code does not load its last 5 of 205 lines, with 1 memory" in texts
+
+    r = app.post("/api/memory/index-fix", {"profile": "default", "project": api})
+    assert r["message"].startswith("MEMORY.md fixed: 1 line removed, 1 added. It is longer than")
+    lines = home.path(f"{md}/MEMORY.md").read_text().splitlines()
+    assert lines == [l for l in long_index if "gone.md" not in l] + [
+        "- [notes](api-notes.md) — the api uses postgres", "- [Loose end](loose.md) — not listed"]
+    assert app.get(L)["missing"] == []
+    assert "Nothing to fix" in app.post_error("/api/memory/index-fix", {"profile": "default", "project": api})
+
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_memory_index_limit_in_bytes(tmp_path):
+    from cc_profiles import memories
+    (tmp_path / "memory").mkdir()
+    index = tmp_path / "memory" / "MEMORY.md"
+    index.write_text("\n".join(["x" * 249] * 100))  # 25 000 bytes less the last line break: it all fits
+    assert memories.index_size(str(tmp_path))["cut"] == 0
+    index.write_text("\n".join(["x" * 249] * 100 + ["one more"]))
+    size = memories.index_size(str(tmp_path))
+    assert (size["lines"], size["cut"]) == (101, 1)
+
+
 def test_shared_memory_between_profiles(home, app_factory):
     """Work and Personal use Default's memory of a project through a link: Work's own memories join it
     (a clash goes to the backup), edits reach every profile, the project cannot be moved or deleted

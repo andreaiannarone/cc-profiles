@@ -61,10 +61,10 @@ def test_apply_a_setting_to_all_profiles_is_undone_by_one_restore(home, app_fact
     assert home.snapshot() == before
 
     # a key of .claude.json goes to each profile's own .claude.json, in the same backup
-    app.post("/api/settings/field", {"profile": "work", "key": "verbose", "value": True})
-    r = app.post("/api/settings/field/all", {"profile": "work", "key": "verbose"})
-    assert json.loads(home.path(".claude.json").read_text())["verbose"] is True
-    assert json.loads(home.path(".claude-solo/.claude.json").read_text())["verbose"] is True
+    app.post("/api/settings/field", {"profile": "work", "key": "copyFullResponse", "value": True})
+    r = app.post("/api/settings/field/all", {"profile": "work", "key": "copyFullResponse"})
+    assert json.loads(home.path(".claude.json").read_text())["copyFullResponse"] is True
+    assert json.loads(home.path(".claude-solo/.claude.json").read_text())["copyFullResponse"] is True
     for b in app.get("/api/backups")[:2]:  # apply to all, then the single change before it
         app.post("/api/backups/restore", {"name": b["name"]})
     assert home.snapshot() == before

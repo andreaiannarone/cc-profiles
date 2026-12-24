@@ -118,7 +118,7 @@ The repository ships a `.claude/` folder for contributors who use Claude Code:
 - `settings.json` pre-approves the test suite, `claude plugin validate` and read-only git commands.
 - `hooks/sandbox_guard.py` blocks any command that would start cc-profiles on your real home folder: only `label`, `--version` and `--help` may run there. Use a sandbox `HOME` instead.
 - `/sandbox` builds a fake home with sample data and starts the app on it.
-- `/check-settings-schema` compares the Settings dropdowns with the schema in your installed Claude Code and updates them after a release. It starts from `scripts/check_settings_schema.py`, which the *Claude Code settings schema* workflow (`.github/workflows/claude-code-schema.yml`) also runs every week against the latest Claude Code, opening an issue when something differs.
+- `/check-settings-schema` compares the settings, commands and hook events cc-profiles knows with Claude Code's documentation and updates them after a release. It starts from `scripts/check_settings_schema.py`, which the *Claude Code settings schema* workflow (`.github/workflows/claude-code-schema.yml`) also runs every week, opening an issue when something differs or a page can no longer be read.
 
 Claude Code runs the hook only after you trust the folder. It is about 120 lines of standard-library Python: read it first if you like.
 

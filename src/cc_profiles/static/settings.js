@@ -22,7 +22,13 @@ window.addEventListener("beforeunload", e => { if (S.set?.data && genChanged().l
 function reqOf(f, v) {
   if (f.off_value !== undefined) return v === f.off_value ? false : v == null ? true : v;
   if (f.type === "bool" && v == null && f.default !== undefined) return f.default;
+  if (f.type === "list" && Array.isArray(v)) return listValue(v.filter(x => typeof x === "string"), v);
   return v ?? null;
+}
+// A list's entries as edited, one per line, then the objects it also holds, which the page keeps
+function listValue(lines, old) {
+  const all = [...lines.map(x => x.trim()).filter(Boolean), ...(Array.isArray(old) ? old.filter(x => typeof x !== "string") : [])];
+  return all.length ? all : null;
 }
 function storedOf(f, r) {  // the reverse, to draw a draft value
   if (f.off_value !== undefined) return r === false ? f.off_value : r === true ? null : r;
@@ -217,10 +223,11 @@ function bindStatusLine() {
         "Apply to all", () => api("/api/statusline/all", { profile: pid }))) { st.sl = await api("/api/statusline?profile=" + pid); slDraft(); renderStatusLine(); }
   };
 }
-const fmt = v => v === null || v === undefined ? "default" : v === "" ? "none" : typeof v === "boolean" ? (v ? "on" : "off") : String(v);
+const listItem = x => typeof x === "string" ? x : x?.path ?? JSON.stringify(x);
+const fmt = v => Array.isArray(v) ? v.map(listItem).join(", ") : v === null || v === undefined ? "default" : v === "" ? "none" : typeof v === "boolean" ? (v ? "on" : "off") : String(v);
 const srcBadge = src => src === "local" ? `<span class="badge b-warn src" title="settings.local.json wins over settings.json">settings.local.json</span>`
   : src === "settings" ? `<span class="badge b-none src">settings.json</span>`
-  : src === "global" ? `<span class="badge b-none src" title="Where /config keeps this setting: the profile's global config">.claude.json</span>` : `<span class="badge b-default src">default</span>`;
+  : src === "global" ? `<span class="badge b-none src" title="The profile's global config. Claude Code moved some of these settings to settings.json: a change is saved there">.claude.json</span>` : `<span class="badge b-default src">default</span>`;
 function selectOptions(f) {
   const opt = o => `<option value="${esc(o.value)}" ${o.value === f.value ? "selected" : ""}>${esc(o.label)}</option>`;
   const groups = [...new Set(f.options.map(o => o.group))];
@@ -236,6 +243,12 @@ function fieldInput(f) {
   if (f.off_value !== undefined) return `<label class="switch"><input type="checkbox" data-sfield="${f.key}" ${f.value !== f.off_value ? "checked" : ""} aria-label="${esc(f.label)}"><span></span></label>${typeof f.value === "string" && f.value !== f.off_value ? `<span class="hint" title="${esc(f.value)}">custom text, kept</span>` : ""}`;
   if (f.type === "bool" && f.value != null && typeof f.value !== "boolean") return `<span class="hint">custom value: edit it in the advanced editor</span>`;
   if (f.type === "bool") return `<label class="switch"><input type="checkbox" data-sfield="${f.key}" ${f.value === true || (f.value == null && f.default === true) ? "checked" : ""} aria-label="${esc(f.label)}"><span></span></label>`;
+  if (f.type === "list") {
+    if (f.value != null && !Array.isArray(f.value)) return `<span class="hint">custom value: edit it in the advanced editor</span>`;
+    const v = f.value || [], lines = v.filter(x => typeof x === "string"), kept = v.length - lines.length;
+    return `<textarea class="text slist" data-sfield="${f.key}" rows="${Math.min(8, Math.max(2, lines.length + 1))}" spellcheck="false" placeholder="${esc(f.placeholder ? "e.g. " + f.placeholder : "")}" aria-label="${esc(f.label)}, one per line">${esc(lines.join("\n"))}</textarea>
+      ${kept ? `<span class="hint">+ ${plural(kept, "entry", "entries")} with options, kept: edit ${kept === 1 ? "it" : "them"} in the advanced editor</span>` : ""}`;
+  }
   const list = f.suggest?.length ? `list="dl-${f.key}"` : "";
   return `<input class="text" ${f.type === "number" ? 'type="number" min="1" step="1"' : ""} data-sfield="${f.key}" value="${esc(f.value ?? "")}" placeholder="default" ${list} aria-label="${esc(f.label)}">
     ${f.suggest?.length ? `<datalist id="dl-${f.key}">${f.suggest.map(v => `<option value="${esc(v)}">`).join("")}</datalist>` : ""}
@@ -256,7 +269,7 @@ function renderSettings() {
         <div class="v">${fieldInput(shownF)} ${srcBadge(f.source)}
           ${f.source ? `<button class="btn small" data-sreset="${f.key}" title="Remove the setting and go back to the default" aria-label="Reset ${esc(f.label)}">×</button>` : ""}
           ${f.default_desc || f.options?.some(o => o.desc) ? `<div class="sdesc" data-sdesc="${f.key}">${esc(optionDesc(f, shownF.value))}</div>` : ""}</div>
-        <div class="o">${f.others.map(o => `<div>${esc(o.label)}: <code>${esc(f.off_value !== undefined ? (o.value === f.off_value ? "off" : o.value == null ? "on" : "custom") : f.options?.find(x => x.value === o.value)?.label || fmt(o.value))}</code>
+        <div class="o">${f.others.map(o => `<div>${esc(o.label)}: <code>${esc(f.off_value !== undefined ? (o.value === f.off_value ? "off" : o.value == null ? "on" : "custom") : Array.isArray(o.value) ? plural(o.value.length, "entry", "entries") : f.options?.find(x => x.value === o.value)?.label || fmt(o.value))}</code>
           ${f.deprecated ? "" : JSON.stringify(o.value) !== JSON.stringify(f.value) ? `<button class="btn small" data-scopy="${f.key}" data-from="${o.id}">copy</button>` : `<span class="okmark">same</span>`}</div>`).join("") || "—"}
           ${!f.deprecated && f.others.some(o => JSON.stringify(o.value) !== JSON.stringify(f.value)) ? `<div><button class="btn small" data-sall="${f.key}" title="Give every other profile the value saved in this one">Apply to all…</button></div>` : ""}</div>
       </div>`; }).join("")}
@@ -317,6 +330,7 @@ function bindSettings() {
       };
       return;
     }
+    if (f.type === "list") { el.oninput = () => set(f, listValue(el.value.split("\n"), f.value)); return; }
     el.oninput = () => set(f, f.type === "number" ? (el.value === "" ? null : parseInt(el.value, 10)) : (el.value.trim() || null));
     el.onkeydown = e => { if (e.key === "Enter" && genChanged().length) $("#gen-save").click(); };
   });
@@ -338,7 +352,7 @@ function bindSettings() {
   document.querySelectorAll("[data-sall]").forEach(b => b.onclick = async () => {
     const f = d.fields.find(x => x.key === b.dataset.sall);
     if (genChanged().includes(f.key) && !(await confirmBox("Unsaved change", `<b>Apply to all</b> uses the value of <b>${esc(f.label)}</b> saved in this profile, not the one you have not saved yet. Go on?`, "Go on"))) return;
-    const shown = f.value === null || f.value === undefined ? "the default" : f.options?.find(o => o.value === f.value)?.label || fmt(f.value);
+    const shown = f.value === null || f.value === undefined ? "the default" : Array.isArray(f.value) ? plural(f.value.length, "entry", "entries") : f.options?.find(o => o.value === f.value)?.label || fmt(f.value);
     if (await applyAll(`Apply ${f.label.toLowerCase()} to every profile?`,
         `/api/settings/field/all/preview?profile=${encodeURIComponent(pid)}&key=${encodeURIComponent(f.key)}`,
         `<b>${esc(f.label)}</b>: <code>${esc(shown)}</code>, the value saved in ${esc(label(pid))}, goes to every other profile.`,

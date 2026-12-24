@@ -19,8 +19,8 @@ The UI talks to the server through a small JSON API. It is an internal API, made
 | `GET /api/profiles` | | profiles with label, command, folder, email, `github` (the active GitHub account), counts, `primary`, `active` |
 | `GET /api/projects` | | every project: real path, `exists`, expected profile, per-profile counts, `issues` |
 | `GET /api/candidates` | `name`, `fresh` (`1` to search again; otherwise the search of the last minute is reused) | up to 10 folders with that name under the search roots |
-| `GET /api/memory/projects` | `profile` | the profile's projects with memory and conversation counts |
-| `GET /api/memory/list` | `profile`, `project` | memories with name, type, description, `indexed`; `missing` index entries; `sharing`: `from` (the profile whose memory this one uses), `with` (the profiles using this one's), `others` |
+| `GET /api/memory/projects` | `profile` | the profile's projects with memory and conversation counts; `index_over` when `MEMORY.md` is longer than what Claude Code loads |
+| `GET /api/memory/list` | `profile`, `project` | memories with name, type, description, `indexed`; `missing` index entries; `index`: `lines` and `bytes` of `MEMORY.md`, `cut` (lines past what Claude Code loads, `max_lines` or `max_bytes`), `lost` (memories only those list); `sharing`: `from` (the profile whose memory this one uses), `with` (the profiles using this one's), `others` |
 | `GET /api/memory/file` | `profile`, `project`, `file` | `{content}` |
 | `GET /api/projects/share-plan` | `profile`, `project`, `from` | what sharing `from`'s folder of the project with `profile` does: `conversations` and `memories` of its own that join, `conflicts`, `theirs` (conversations already there), `active` |
 | `GET /api/conversations/continue-plan` | `profile`, `project`, `session`, `to` | `{shared, holder, holder_label, recent}`: whether `to` sees the conversation already, who holds the project's folder, and whether it was written in the last 2 minutes |
@@ -40,7 +40,7 @@ The UI talks to the server through a small JSON API. It is an internal API, made
 | `GET /api/agents` | `profile` | `{agents: [{name, title, description, model, color, tools, disallowed, effort, valid, linked, lines}], dir, shared, plugins, options, tools, schema_version}`: the profile's subagents; `plugins` the read-only ones of installed plugins (with `plugin`); `options` the dropdowns' values |
 | `GET /api/agents/file` | `profile`, `name` | `{content, fields, prompt, valid, other}`: the whole file, the form's fields, the instructions, and the other keys of the frontmatter |
 | `GET /api/agents/copy-all/preview` | `profile`, `name` | `{name, from, apply, skip}` |
-| `GET /api/commands` | `profile` | `{commands: [{name, slash, description, fallback, hint, model, tools, linked, managed}], dir, shared, plugins, template}`: the profile's slash commands (`name` is the path under `commands/` without `.md`, `slash` how it is typed); `fallback` the prompt's first line when there is no description; `managed` marks `/cc-profiles`; `plugins` the read-only ones of installed plugins;  `skills` every skill that can be typed as a command (`{slash, hint, description, source}`, `source` `profile`, the plugin, or `builtin`); `builtin` Claude Code's own commands (`{name, slash, hint, description, aliases, group}`), from `builtin_version`; `builtin_source` `installed` when they were read from the installed Claude Code's binary (new ones in the group `New in your version`), `list` for cc-profiles' own list; `installed_version` the installed Claude Code's (`null` when not found) |
+| `GET /api/commands` | `profile` | `{commands: [{name, slash, description, fallback, hint, model, tools, linked, managed}], dir, shared, plugins, template}`: the profile's slash commands (`name` is the path under `commands/` without `.md`, `slash` how it is typed); `fallback` the prompt's first line when there is no description; `managed` marks `/cc-profiles`; `plugins` the read-only ones of installed plugins;  `skills` every skill that can be typed as a command (`{slash, hint, description, source}`, `source` `profile`, the plugin, or `builtin`); `builtin` Claude Code's own commands (`{name, slash, hint, description, aliases, group}`), as of Claude Code `builtin_version`; `installed_version` the installed Claude Code's (`null` when not found) |
 | `GET /api/commands/file` | `profile`, `name` | the command's summary plus `content`, the whole file |
 | `GET /api/commands/copy-all/preview` | `profile`, `name` | `{name, from, apply, skip}` |
 | `GET /api/mcp` | `profile` | `{servers: [{name, scope, type, target, env, headers}], config, projects}`; `env` and `headers` list names only |
@@ -79,7 +79,7 @@ The UI talks to the server through a small JSON API. It is an internal API, made
 | `GET /api/backups/changes` | `name` | `{name, title, created, log, failed, restored, steps, files_changed, max_lines, max_bytes}`: each journal step with `op`, `text` (in plain words), `path`, `to` (moves), `now` (`file`, `folder`, `link` or `null`); `copy` steps add `diff` with `status` (`changed`, `same`, `hidden-only`, `secret`, `too-big`, `binary`, `dir`, `unavailable`), `lines` (unified diff, the backup copy against the file now, at most 2,000 lines), `added`, `removed`, `truncated`, `notes`. JSON is compared with sorted keys and secrets masked; `.credentials.json` is never read. Read-only |
 | `GET /api/backups/auto` | | `{days, default, choices, last, message, config}`: the automatic cleanup setting (90 days when unset; it cannot be off) and its last run |
 | `GET /api/search` | `q` (2 characters or more) | `{q, results: {projects, memories, skills, mcp, claude_md}, counts, truncated}`; each result has `kind`, `profile`, `title`, `snippet {text, at, len}` and `open` (what to open). Never includes MCP env or header values |
-| `GET /api/compare` | `a`, `b` (profile ids) | `{a, b, settings, permissions: {a, b, diff}, skills, mcp, claude_md, plugins}`: differences between two profiles, read-only |
+| `GET /api/compare` | `a`, `b` (profile ids) | `{a, b, settings, permissions: {a, b, diff}, skills, agents, mcp, claude_md, plugins, mods, hooks, commands, keybindings, statusline}`: differences between two profiles, read-only |
 | `GET /api/health` | `fresh` (`1` to search the candidate folders again) | checks and orphan projects for every profile (runs `claude auth status`) |
 | `GET /api/storage` | `profile`, `days` (optional: the profile's `cleanupPeriodDays`, or 30) | `{profile, dir, days, total, cleanup_days, default_cleanup_days, keep_days, categories: [{id, label, where, desc, size, count, old_size, old_count, shared}]}`: what fills the profile's folder, and what has been untouched for `days` |
 | `GET /api/whatsnew` | | `{version, releases}`: this version and the release notes shipped with it (from `CHANGELOG.md`), for **What's new**. Nothing is fetched from the internet |
@@ -116,6 +116,7 @@ Issue kinds in `/api/projects`: `orphan` (folder gone), `profile` (content in a 
 | `POST /api/memory/delete` | `profile`, `project`, `file` |
 | `POST /api/projects/share` | `profile`, `project`, `from`, `shared` (`false`: `profile` gets its own copy again, `from` not needed) |
 | `POST /api/conversations/continue` | `profile`, `project`, `session`, `to`, `share` (bool: share the project first when `to` does not see it): links the file snapshots, opens a terminal with `claude --resume` in `to` |
+| `POST /api/memory/index-fix` | `profile`, `project`: removes the lines of `MEMORY.md` that list only missing files, adds the memories it does not list |
 | `POST /api/memory/share` | `profile`, `project`, `from`, `shared` (`false` separates: `from` not needed) |
 | `POST /api/conversations/move` | `profile`, `project`, `session`, `to`: one conversation and its file snapshots |
 | `POST /api/conversations/delete` | `profile`, `project`, `session` |
@@ -161,6 +162,7 @@ Issue kinds in `/api/projects`: `orphan` (folder gone), `profile` (content in a 
 | `POST /api/settings/field/all` | `profile`, `key`: the profile's value goes to every other profile, one backup |
 | `POST /api/settings/fields` | `profile`, `values` (`{key: value}`): several fields at once, all checked first, one backup |
 | `POST /api/statusline` | `profile`, `mode` (`off`, `builtin`, `custom`), `parts`, `separator`, `colors`, `limits` (`used`, the default, or `left`), `command`, `padding`, `refreshInterval`, `hideVimModeIndicator` |
+| `POST /api/statusline/copy` | `profile`, `to` |
 | `POST /api/statusline/all` | `profile`: its status line goes to every other profile, one backup |
 | `POST /api/hooks/save` | `profile`, `hook` (`event`, `matcher`, `command`, `timeout`, `async`, `statusMessage`, `file`: `settings` or `local`), `at` (`file`, `event`, `group`, `index`, `fp` of the hook to edit; without it, adds one). A changed file answers 409 |
 | `POST /api/hooks/delete` | `profile`, `at` |

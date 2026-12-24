@@ -21,12 +21,13 @@ from .settings import (effective, no_targets, plan_message, save_settings_file, 
 # copied and deleted here, and edited in the advanced editor. A hook is named by where it is
 # (file, event, group, index) plus a fingerprint of its content, so a file changed since the
 # page loaded it is never edited in the wrong place. Plugins bring hooks of their own, read-only.
-HOOKS_SCHEMA_VERSION = "2.1.325"
+HOOKS_SCHEMA_VERSION = "2.1.358"
 HOOK_EVENTS = [
     ("PreToolUse", "Before a tool runs: can block it"),
     ("PostToolUse", "After a tool succeeds"),
     ("PostToolUseFailure", "After a tool fails"),
     ("PostToolBatch", "After a batch of tool calls"),
+    ("PreSkillShellCommand", "Before a skill's own shell command runs: can block it"),
     ("PermissionRequest", "When Claude Code would ask for permission: can answer"),
     ("PermissionDenied", "When a tool call is denied"),
     ("UserPromptSubmit", "When you send a prompt, before Claude sees it"),
@@ -35,6 +36,7 @@ HOOK_EVENTS = [
     ("MessageDisplay", "When a message is shown"),
     ("Stop", "When Claude finishes replying"),
     ("StopFailure", "When a reply ends with an error"),
+    ("Interrupt", "When you interrupt Claude's turn"),
     ("SubagentStart", "When a subagent starts"),
     ("SubagentStop", "When a subagent finishes"),
     ("SessionStart", "When a session starts or resumes"),
@@ -62,6 +64,7 @@ EVENT_NAMES = [e for e, _ in HOOK_EVENTS]
 TOOL_MATCHERS = ["Bash", "Edit|Write", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch", "Agent", "mcp__.*"]
 MATCHERS = {"SessionStart": ["startup", "resume", "clear", "compact"], "SessionEnd": ["clear", "logout", "prompt_input_exit", "other"],
             "PreCompact": ["manual", "auto"], "PostCompact": ["manual", "auto"],
+            "PreSkillShellCommand": ["Bash", "PowerShell"], "Interrupt": ["user", "session", "system"],
             "Notification": ["permission_prompt", "idle_prompt", "auth_success", "elicitation_dialog"]}
 for _e in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "PermissionDenied"):
     MATCHERS[_e] = TOOL_MATCHERS

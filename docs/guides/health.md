@@ -16,7 +16,7 @@ The **Health** tab checks every profile:
 | Prompt history | some lines of `history.jsonl` are not valid JSON |
 | `skills`, `plugins` | the folder is a broken link (shared items show where they point) |
 | Plugins | an installed plugin's files are missing |
-| Memory indexes | `MEMORY.md` lists a missing file (error), or a memory is not listed (warning) |
+| Memory indexes | `MEMORY.md` lists a missing file (error), a memory is not listed, or the index is longer than what Claude Code loads (warnings) |
 | Open session | warning only: a `claude` process is running in the profile, or one of its conversations was written in the last 2 minutes |
 
 Below the checks, **Projects whose folder is gone** lists the [orphan projects](projects.md#orphan-projects) of the profile, with one-click **Relink to …** buttons for the candidate folders found, plus **Relink…**, **Merge into…** (into another project of the profile) and **Delete**.

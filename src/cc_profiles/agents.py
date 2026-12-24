@@ -15,16 +15,16 @@ from .info import names_in
 # Subagents
 # ---------------------------------------------------------------------------
 # A subagent is <profile>/agents/<name>.md: YAML frontmatter, then the agent's system prompt.
-# The fields and their values come from the frontmatter schema compiled into Claude Code
+# The fields and their values come from Claude Code's documentation of subagents
 # (checked against AGENT_SCHEMA_VERSION, like SETTING_FIELDS): name and description are
 # required; tools replaces the default set, disallowedTools removes from it. The form edits
 # the fields in AGENT_FIELDS; any other key (hooks, mcpServers, skills, memory…) is kept as
 # written, and the file editor edits everything. Plugins bring agents of their own, read-only.
-AGENT_SCHEMA_VERSION = "2.1.294"
+AGENT_SCHEMA_VERSION = "2.1.358"
 AGENT_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 AGENT_MODELS = [("inherit", "Same as the conversation"), ("sonnet", "Sonnet"), ("opus", "Opus"),
                 ("haiku", "Haiku"), ("fable", "Fable")]
-AGENT_EFFORTS = [("low", "Low"), ("medium", "Medium"), ("high", "High"), ("max", "Max")]
+AGENT_EFFORTS = [("low", "Low"), ("medium", "Medium"), ("high", "High"), ("xhigh", "Extra high"), ("max", "Max")]
 AGENT_MODES = [("default", "Ask before acting"), ("plan", "Plan mode"), ("acceptEdits", "Accept edits"),
                ("auto", "Auto"), ("dontAsk", "Don't ask"), ("bypassPermissions", "Bypass permissions")]
 AGENT_COLORS = ["red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"]

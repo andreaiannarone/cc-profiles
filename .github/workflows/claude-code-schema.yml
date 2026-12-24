@@ -1,8 +1,8 @@
 name: Claude Code settings schema
 
-# Every week, install the latest Claude Code and check the Settings tab's fields
-# (SETTING_FIELDS) against the settings schema and the /config panel inside it.
-# When something differs, open an issue with the report, or update the open one.
+# Every week, check the Settings tab's fields, the built-in commands and the hook events
+# against Claude Code's documentation. When something differs, or a page can no longer be
+# read, open an issue with the report, or update the open one.
 on:
   schedule:
     - cron: "23 7 * * 1"
@@ -23,24 +23,15 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      # The official installer (code.claude.com/docs/en/setup), as in INSTALL_METHODS
-      - name: Install Claude Code
-        run: |
-          curl -fsSL https://claude.ai/install.sh | bash
-          "$HOME/.local/bin/claude" --version
-      - name: Compare the settings
+      - name: Compare with the documentation
         id: check
         run: |
-          set +e
-          python scripts/check_settings_schema.py "$(readlink -f "$HOME/.local/bin/claude")" --output report.md
-          code=$?
-          set -e
+          code=0
+          python scripts/check_settings_schema.py --output report.md || code=$?
           cat report.md >> "$GITHUB_STEP_SUMMARY" || true
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          # 2: the binary could not be read the way the script expects; fail the run
-          test "$code" -ne 2
       - name: Open or update the issue
-        if: steps.check.outputs.code == '1'
+        if: steps.check.outputs.code != '0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -57,3 +48,7 @@ jobs:
           else
             gh issue create --title "$ISSUE_TITLE" --body-file body.md
           fi
+      # 2: a page could not be read the way the script expects
+      - name: Fail when nothing was compared
+        if: steps.check.outputs.code != '0' && steps.check.outputs.code != '1'
+        run: exit 1
