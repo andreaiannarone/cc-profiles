@@ -1141,7 +1141,7 @@ def test_fix_a_memory_index_from_the_page(page_on_sandbox, tmp_path):
     page.click("#mfix")
     page.click('.modal button:has-text("Fix index")')
     page.wait_for_function("() => !document.querySelector('#mfix')")
-    assert "gone.md" not in index.read_text() and "of 200 lines" in page.inner_text(".memindex")
+    assert "gone.md" not in index.read_text() and "the first 200 lines" in page.inner_text(".memindex")
     assert errors == []
 
 

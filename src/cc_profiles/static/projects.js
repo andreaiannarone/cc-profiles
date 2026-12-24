@@ -387,7 +387,7 @@ function memIndex(l) {
   if (!x.lines && !loose.length) return "";
   const kb = n => (n / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 });
   return `<div class="memindex">
-    <div class="hint"><code>MEMORY.md</code>: ${x.lines} of ${x.max_lines} lines, ${kb(x.bytes)} of ${kb(x.max_bytes)} KB
+    <div class="hint"><span><code>MEMORY.md</code>: ${plural(x.lines, "line", "lines")}, ${kb(x.bytes)} KB. Claude Code loads the first ${x.max_lines} lines or ${kb(x.max_bytes)} KB.</span>
       ${l.missing.length || loose.length ? `<button class="btn small" id="mfix">Fix index…</button>` : ""}</div>
     ${x.cut ? `<div class="issue">Claude Code does not load its last ${plural(x.cut, "line", "lines")}${x.lost.length ? `: it does not know about ${x.lost.map(f => `<code>${esc(f)}</code>`).join(", ")}` : ""}. Merge or delete some memories, or shorten their lines.</div>` : ""}
     ${l.missing.length ? `<div class="issue err">MEMORY.md lists files that do not exist: ${l.missing.map(esc).join(", ")}</div>` : ""}

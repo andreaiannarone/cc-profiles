@@ -83,7 +83,7 @@ In the sandbox lists a path is absolute (`/tmp/build`), from your home folder (`
 
 Settings that `/config` turns on by removing the key (Thinking mode, Prompt suggestions, Session recap, Artifacts) are removed here too when you turn them on, and so is **Turn off all hooks** when you turn it off. The model is picked with `/model` in Claude Code, so it is not listed here. Effort level and the renderer are not in `/config` either: edit them in the advanced editor.
 
-Dropdowns list the values the Claude Code settings schema accepts. They were checked against the version shown in the tab. A value already in your file that is not in the list stays selectable as *(current value)*, so nothing is lost.
+Dropdowns list the values Claude Code's settings reference lists. They were checked against the version shown in the tab. A value already in your file that is not in the list stays selectable as *(current value)*, so nothing is lost.
 
 Changes in **General** are not saved one by one: each changed row is marked, and a bar at the bottom counts them, with **Cancel** and **Save changes**. Saving writes them all in one backup and keeps the page where it is. Switching profile or closing the page with unsaved changes asks first.
 
