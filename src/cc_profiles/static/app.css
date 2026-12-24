@@ -556,10 +556,15 @@ pre.diff .f { color: var(--muted); }
 .linkbtn:hover { text-decoration: underline; }
 .toasts { position: fixed; bottom: 20px; right: 20px; display: grid; gap: 8px; z-index: 20; width: min(480px, calc(100vw - 32px)); }
 /* a panel lifted off the page: icon, message, the action (Undo) and a close button, all on one axis */
-.toast { display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+.toast { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
   padding: 10px 10px 10px 16px; min-height: 52px; border-radius: 12px; font-size: 14px; line-height: 1.45;
   box-shadow: 0 18px 50px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.12); animation: toast-in .18s ease-out; }
 .toast.err { background: var(--err-soft); border-color: var(--err); }
+/* how long it stays: fills in --time (set by toast()), empty while the pointer or the focus holds it */
+.toast::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent);
+  transform: scaleX(0); transform-origin: left; animation: toast-time var(--time) linear forwards; }
+.toast.err::after { background: var(--err); }
+.toast.held::after { animation: none; }
 .toast .ticon { flex: none; width: 18px; height: 18px; }
 .toast.err .ticon { color: var(--err); }
 .toast .tmsg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -573,7 +578,8 @@ pre.diff .f { color: var(--muted); }
 .toast .tclose:hover { color: var(--text); background: var(--panel-2); }
 .toast.err .tclose:hover { background: color-mix(in srgb, var(--err) 14%, transparent); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@keyframes toast-time { to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast::after { animation: none; } }
 /* usage tab: summary cards, a bar chart per day (inline SVG) and tables */
 .useg { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 12px; }
 .useg .seg { min-width: 0; }

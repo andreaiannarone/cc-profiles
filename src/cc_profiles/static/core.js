@@ -71,10 +71,14 @@ function toast(msg, sub, err, action) {
   if (action) $(".tact", t).onclick = () => { t.remove(); action.run(); };
   $(".tclose", t).onclick = () => t.remove();
   $("#toasts").append(t);
+  // the bar at the bottom (.toast::after) fills in the same time, and starts again with the timer
+  const time = err ? 6000 : action ? 7000 : 3500;
+  t.style.setProperty("--time", time + "ms");
   let timer;
-  const wait = () => { clearTimeout(timer); timer = setTimeout(() => t.remove(), err ? 6000 : action ? 7000 : 3500); };
-  t.addEventListener("mouseenter", () => clearTimeout(timer)); t.addEventListener("mouseleave", wait);
-  t.addEventListener("focusin", () => clearTimeout(timer)); t.addEventListener("focusout", wait);
+  const hold = () => { clearTimeout(timer); t.classList.add("held"); };
+  const wait = () => { hold(); void t.offsetWidth; t.classList.remove("held"); timer = setTimeout(() => t.remove(), time); };
+  t.addEventListener("mouseenter", hold); t.addEventListener("mouseleave", wait);
+  t.addEventListener("focusin", hold); t.addEventListener("focusout", wait);
   wait();
 }
 // An operation's result, with Undo when it wrote a backup: Undo restores it, like Backups → Restore

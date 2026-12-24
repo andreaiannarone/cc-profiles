@@ -1128,6 +1128,24 @@ def test_edit_a_sandbox_list_in_settings(page_on_sandbox, tmp_path):
     assert errors == []
 
 
+def test_toast_has_a_bar_for_the_time_left(page_on_sandbox):
+    page, errors = page_on_sandbox
+    bar = """() => { const c = getComputedStyle(document.querySelector('.toast'), '::after');
+        return [c.animationName, c.animationDuration]; }"""
+    page.evaluate("toast('Saved')")
+    assert page.evaluate(bar) == ["toast-time", "3.5s"]
+    page.hover(".toast .tmsg")
+    assert page.evaluate(bar)[0] == "none"  # held: the bar is empty and the toast stays
+    page.mouse.move(5, 5)
+    assert page.evaluate(bar)[0] == "toast-time"
+    page.wait_for_function("() => !document.querySelector('.toast')", timeout=8000)
+    page.evaluate("toast('Failed', '', true)")
+    assert page.evaluate(bar) == ["toast-time", "6s"]
+    page.emulate_media(reduced_motion="reduce")
+    assert page.evaluate(bar)[0] == "none"
+    assert errors == []
+
+
 def test_fix_a_memory_index_from_the_page(page_on_sandbox, tmp_path):
     page, errors = page_on_sandbox
     folder = next(p for p in (tmp_path / "sandbox" / ".claude" / "projects").glob("*code-personal-blog"))

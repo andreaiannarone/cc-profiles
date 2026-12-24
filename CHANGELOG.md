@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Memories: **Fix index…** removes the lines of `MEMORY.md` that list files that do not exist and adds the memories it does not list, in one step with its backup.
 - Settings → **Sandbox**: Claude Code's sandbox for shell commands, per profile: on or off, what happens when it blocks a command, the folders to ask about, allow or block, and the domains it can reach. Lists are edited one entry per line, and can be copied to another profile or to all like any other setting.
 - Compare: hooks, slash commands, keyboard shortcuts and the status line of the two profiles, each with a button to copy it to the other one.
+- Messages at the bottom right have a bar along the bottom that fills until they close. It stops while the pointer is on the message.
 
 ### Changed
 - Commands: the commands and skills built into Claude Code come from its documentation (2.1.358), with the new ones (`/changelog`, `/deep-research`, `/notifications`, `/ship`, `/slides`, `/steward`, `/whiteboard`…) and what each one takes. Claude Code no longer ships readable code, so the list could not be read from the installed version any more and had stopped at 2.1.326.
