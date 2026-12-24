@@ -338,6 +338,25 @@ def test_unassigned_projects_are_a_note_and_assign_shows_what_it_takes(page_on_s
     assert errors == []
 
 
+def test_compare_copies_a_hook_and_a_command(page_on_sandbox, tmp_path):
+    page, errors = page_on_sandbox
+    root = tmp_path / "sandbox"
+    path = root / ".claude" / "settings.json"
+    path.write_text(json.dumps(dict(json.loads(path.read_text()), hooks={
+        "Notification": [{"hooks": [{"type": "command", "command": "say compare-me"}]}]})))
+    (root / ".claude" / "commands").mkdir(exist_ok=True)
+    (root / ".claude" / "commands" / "only-here.md").write_text("Hello.\n")
+    open_tab(page, "compare")
+    page.select_option("#cmp-b", label="Work")
+    page.click('tr:has-text("say compare-me") [data-cmp="hook"]')
+    page.wait_for_function("() => document.querySelector('.cmp') && !document.querySelector('#main').textContent.includes('say compare-me')")
+    page.click('[data-cmp="command"][data-name="only-here"]')
+    page.wait_for_function("() => document.querySelector('.cmp') && !document.querySelector('[data-name=\"only-here\"]')")
+    assert "say compare-me" in (root / ".claude-work" / "settings.json").read_text()
+    assert (root / ".claude-work" / "commands" / "only-here.md").read_text() == "Hello.\n"
+    assert errors == []
+
+
 def test_compare_lists_only_the_settings_that_differ(page_on_sandbox):
     page, errors = page_on_sandbox
     open_tab(page, "compare")

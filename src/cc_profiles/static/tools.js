@@ -113,6 +113,14 @@ function renderCompare() {
   const nBoth = ["allow", "ask", "deny"].reduce((n, k) => n + P[k].both.length, 0);
   const nDiff = d.settings.filter(s => !s.same).length;
   const sk = d.skills, ag = d.agents, mc = d.mcp, md = d.claude_md, pl = d.plugins, mo = d.mods;
+  const hk = d.hooks, cm = d.commands, kb = d.keybindings, sl = d.statusline;
+  const hookRows = side => hk["only_" + side].map((h, i) => `<tr class="diff"><td class="v">${esc(h.text)}</td>
+      <td>${only(side)} <code>${esc(h.event)}</code>${h.matcher ? ` <code>${esc(h.matcher)}</code>` : ""}</td>
+      <td class="acts">${btn(`data-cmp="hook" data-i="${i}" data-side="${side}"`, `Copy to ${side === "a" ? B : A}`)}</td></tr>`);
+  const cmdRow = (side, x) => `<tr class="diff"><td class="v">${esc(x.slash)}</td><td>${only(side)}</td>
+      <td class="acts">${btn(`data-cmp="command" data-side="${side}" data-name="${esc(x.name)}"`, `Copy to ${side === "a" ? B : A}`)}</td></tr>`;
+  const keysText = side => kb[side + "_exists"] ? plural(kb[side], "shortcut", "shortcuts") : `<span class="hint">none of its own</span>`;
+  const slText = m => ({ off: `<span class="hint">off</span>`, builtin: "made by cc-profiles", custom: "its own command" })[m];
   const onOff = v => v ? "enabled" : `<span class="hint">disabled</span>`;
   const plug = k => `${pl[k].only_a.length ? `only in ${A}: ${pl[k].only_a.map(esc).join(", ")}<br>` : ""}${pl[k].only_b.length ? `only in ${B}: ${pl[k].only_b.map(esc).join(", ")}<br>` : ""}${pl[k].both.length ? `in both: ${pl[k].both.map(esc).join(", ")}` : ""}` || "none";
   $("#main").innerHTML = `${head}
@@ -124,6 +132,17 @@ function renderCompare() {
       `The same value in all ${d.settings.length} settings. ✓`)}
     <div class="ext-head"><h2>Permissions</h2><span class="hint">rules in <code>settings.json</code> · ${plural(nBoth, "rule", "rules")} in both</span></div>
     ${table(["Rule", "Where"], perms, "Both profiles have the same rules. ✓")}
+    <div class="ext-head"><h2>Hooks</h2><span class="hint">in the settings files · ${plural(hk.both, "hook", "hooks")} in both</span></div>
+    ${table(["Runs", "Where"], [...hookRows("a"), ...hookRows("b")], hk.both ? "Both profiles have the same hooks. ✓" : "No hooks in either profile.")}
+    <div class="ext-head"><h2>Status line and shortcuts</h2><span class="hint">${kb.shared && kb.a_exists ? "the two profiles share the same shortcuts file" : ""}</span></div>
+    ${table(["", A, B], [`<tr class="${sl.same ? "" : "diff"}"><td>Status line ${mark(sl.same)}</td><td>${slText(sl.a)}</td><td>${slText(sl.b)}</td>
+        <td class="acts">${sl.same ? "" : btn(`data-cmp="sl" data-side="a"`, `${A} → ${B}`) + btn(`data-cmp="sl" data-side="b"`, `${B} → ${A}`)}</td></tr>`,
+      `<tr class="${kb.same ? "" : "diff"}"><td>Keyboard shortcuts ${mark(kb.same)}</td><td>${keysText("a")}</td><td>${keysText("b")}</td>
+        <td class="acts">${kb.same || kb.shared ? "" : (kb.a_exists ? btn(`data-cmp="keys" data-side="a"`, `${A} → ${B}`) : "") + (kb.b_exists ? btn(`data-cmp="keys" data-side="b"`, `${B} → ${A}`) : "")}</td></tr>`], "")}
+    <div class="ext-head"><h2>Slash commands</h2><span class="hint">${cm.shared ? "the two profiles share the same commands folder" : `${plural(cm.both.length, "command", "commands")} in both`}</span></div>
+    ${table(["Command", "Where"], [...cm.only_a.map(x => cmdRow("a", x)), ...cm.only_b.map(x => cmdRow("b", x)),
+        ...cm.both.filter(x => !x.same).map(x => `<tr class="diff"><td class="v">${esc(x.slash)}</td><td>${mark(false)} <span class="hint">the two files are different: edit them in the Commands tab</span></td><td></td></tr>`)],
+      cm.both.length ? "The same commands, with the same files. ✓" : "No commands in either profile.")}
     <div class="ext-head"><h2>Skills</h2><span class="hint">${sk.shared ? "the two profiles share the same skills folder" : `${plural(sk.both.length, "skill", "skills")} in both`}</span></div>
     ${table(["Skill", "Where"], [...sk.only_a.map(n => listRows("skill", "", "a", n)), ...sk.only_b.map(n => listRows("skill", "", "b", n)),
         ...sk.both.filter(x => !x.same).map(x => `<tr class="diff"><td class="v">${esc(x.name)}</td><td>${mark(false)} <span class="hint">the SKILL.md files are different: edit them in the Skills tab</span></td><td></td></tr>`)],
@@ -169,6 +188,16 @@ function bindCompare() {
       const lists = d.permissions[other(side)], k = b.dataset.kind;
       const rules = { ...lists, [k]: [...lists[k], b.dataset.name] };  // the target's own rules stay
       return done(() => api("/api/settings/permissions", { profile: to, rules }));
+    }
+    if (b.dataset.cmp === "hook") {
+      const { file, event, group, index, fp } = d.hooks["only_" + side][+b.dataset.i];
+      return done(() => api("/api/hooks/copy", { profile: from, at: { file, event, group, index, fp }, to }));
+    }
+    if (b.dataset.cmp === "command") return done(() => api("/api/commands/copy", { profile: from, name: b.dataset.name, to }));
+    if (b.dataset.cmp === "sl") return done(() => api("/api/statusline/copy", { profile: from, to }));
+    if (b.dataset.cmp === "keys") {
+      if (d.keybindings[other(side) + "_exists"] && !(await confirmBox(`Replace ${name(other(side))}'s shortcuts?`, `It gets ${esc(name(side))}'s <code>keybindings.json</code>. The current file goes to the backup.`, "Replace"))) return;
+      return done(() => api("/api/keybindings/copy", { profile: from, to }));
     }
     if (b.dataset.cmp === "skill") return done(() => api("/api/skills/copy", { profile: from, name: b.dataset.name, to }));
     if (b.dataset.cmp === "agent") return done(() => api("/api/agents/copy", { profile: from, name: b.dataset.name, to }));

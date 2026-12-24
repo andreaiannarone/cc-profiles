@@ -79,7 +79,7 @@ The UI talks to the server through a small JSON API. It is an internal API, made
 | `GET /api/backups/changes` | `name` | `{name, title, created, log, failed, restored, steps, files_changed, max_lines, max_bytes}`: each journal step with `op`, `text` (in plain words), `path`, `to` (moves), `now` (`file`, `folder`, `link` or `null`); `copy` steps add `diff` with `status` (`changed`, `same`, `hidden-only`, `secret`, `too-big`, `binary`, `dir`, `unavailable`), `lines` (unified diff, the backup copy against the file now, at most 2,000 lines), `added`, `removed`, `truncated`, `notes`. JSON is compared with sorted keys and secrets masked; `.credentials.json` is never read. Read-only |
 | `GET /api/backups/auto` | | `{days, default, choices, last, message, config}`: the automatic cleanup setting (90 days when unset; it cannot be off) and its last run |
 | `GET /api/search` | `q` (2 characters or more) | `{q, results: {projects, memories, skills, mcp, claude_md}, counts, truncated}`; each result has `kind`, `profile`, `title`, `snippet {text, at, len}` and `open` (what to open). Never includes MCP env or header values |
-| `GET /api/compare` | `a`, `b` (profile ids) | `{a, b, settings, permissions: {a, b, diff}, skills, mcp, claude_md, plugins}`: differences between two profiles, read-only |
+| `GET /api/compare` | `a`, `b` (profile ids) | `{a, b, settings, permissions: {a, b, diff}, skills, agents, mcp, claude_md, plugins, mods, hooks, commands, keybindings, statusline}`: differences between two profiles, read-only |
 | `GET /api/health` | `fresh` (`1` to search the candidate folders again) | checks and orphan projects for every profile (runs `claude auth status`) |
 | `GET /api/storage` | `profile`, `days` (optional: the profile's `cleanupPeriodDays`, or 30) | `{profile, dir, days, total, cleanup_days, default_cleanup_days, keep_days, categories: [{id, label, where, desc, size, count, old_size, old_count, shared}]}`: what fills the profile's folder, and what has been untouched for `days` |
 | `GET /api/whatsnew` | | `{version, releases}`: this version and the release notes shipped with it (from `CHANGELOG.md`), for **What's new**. Nothing is fetched from the internet |
@@ -162,6 +162,7 @@ Issue kinds in `/api/projects`: `orphan` (folder gone), `profile` (content in a 
 | `POST /api/settings/field/all` | `profile`, `key`: the profile's value goes to every other profile, one backup |
 | `POST /api/settings/fields` | `profile`, `values` (`{key: value}`): several fields at once, all checked first, one backup |
 | `POST /api/statusline` | `profile`, `mode` (`off`, `builtin`, `custom`), `parts`, `separator`, `colors`, `limits` (`used`, the default, or `left`), `command`, `padding`, `refreshInterval`, `hideVimModeIndicator` |
+| `POST /api/statusline/copy` | `profile`, `to` |
 | `POST /api/statusline/all` | `profile`: its status line goes to every other profile, one backup |
 | `POST /api/hooks/save` | `profile`, `hook` (`event`, `matcher`, `command`, `timeout`, `async`, `statusMessage`, `file`: `settings` or `local`), `at` (`file`, `event`, `group`, `index`, `fp` of the hook to edit; without it, adds one). A changed file answers 409 |
 | `POST /api/hooks/delete` | `profile`, `at` |

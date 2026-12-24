@@ -47,7 +47,7 @@ from .settings import (
     permission_all_plan,
     setting_all_plan,
 )
-from .statusline import get_statusline, op_statusline, op_statusline_all, statusline_all_plan, statusline_preview
+from .statusline import get_statusline, op_statusline, op_statusline_all, op_statusline_copy, statusline_all_plan, statusline_preview
 from .health import candidates, health
 from .backups import (backup_auto, backup_changes, backup_title, list_backups, op_backup_auto, op_backup_delete, op_backup_keep,
                       op_backup_prune, op_restore)
@@ -433,6 +433,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/settings/field/all": lambda: op_setting_all(b["profile"], b["key"]),
                 "/api/settings/fields": lambda: op_settings_many(b["profile"], b.get("values")),
                 "/api/statusline": lambda: op_statusline(b["profile"], b),
+                "/api/statusline/copy": lambda: op_statusline_copy(b["profile"], b["to"]),
                 "/api/statusline/all": lambda: op_statusline_all(b["profile"]),
                 "/api/settings/permissions/all": lambda: op_permission_all(b["list"], b["rule"]),
                 "/api/settings/raw": lambda: op_settings_raw(b["profile"], b["file"], b["content"]),

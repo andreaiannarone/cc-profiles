@@ -368,13 +368,13 @@ def status_signature(sl):
     return (sl["mode"], json.dumps(rest, sort_keys=True), script)
 
 
-def statusline_all_plan(pid):
-    """Which profiles get this profile's status line, and which are skipped, with the reason."""
+def statusline_all_plan(pid, only=None):
+    """Which profiles (or only one) get this profile's status line, and which are skipped, with the reason."""
     prof = profile(pid)
     cur = get_statusline(pid)
     apply, skip, written = [], [], {}
     for o in profiles():
-        if o["id"] == pid:
+        if o["id"] == pid or (only and o["id"] != only):
             continue
         if skip_missing(o, skip):
             continue
@@ -399,12 +399,28 @@ def statusline_all_plan(pid):
 
 def op_statusline_all(pid):
     plan = statusline_all_plan(pid)
+    backup = copy_statusline(pid, plan, "statusline-all", f"Status line of {plan['from']} in every profile")
+    return {"message": plan_message("Status line set", plan), "backup": backup}
+
+
+def op_statusline_copy(pid, to):
+    dst = profile(to)
+    if dst["id"] == profile(pid)["id"]:
+        raise ApiError("Pick another profile")
+    plan = statusline_all_plan(pid, only=dst["id"])
+    if plan["skip"]:
+        raise ApiError(f"{dst['label']}: {plan['skip'][0]['reason']}")
+    backup = copy_statusline(pid, plan, "statusline", f"Status line: {plan['from']} → {dst['label']}")
+    return {"message": f"{dst['label']} now has {plan['from']}'s status line.", "backup": backup}
+
+
+def copy_statusline(pid, plan, kind, title):
     if not plan["apply"]:
         raise no_targets(plan)
     cur = get_statusline(pid)
     info = ({"parts": status_parts(cur["parts"]), "separator": cur["separator"], "colors": cur["colors"], "limits": cur["limits"]}
             if cur["mode"] == "builtin" else None)
-    bk = Backup("statusline-all", f"Status line of {plan['from']} in every profile")
+    bk = Backup(kind, title)
     for t in plan["apply"]:
         o = profile(t["id"])
         if cur["mode"] == "off":
@@ -417,4 +433,4 @@ def op_statusline_all(pid):
         bk.note(f"{o['label']}: {t['detail']}")
     for x in plan["skip"]:
         bk.note(f"skipped {x['label']}: {x['reason']}")
-    return {"message": plan_message("Status line set", plan), "backup": bk.close()}
+    return bk.close()
