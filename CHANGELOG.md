@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Messages at the bottom right have a bar along the bottom that fills until they close. It stops while the pointer is on the message.
 
 ### Changed
+- Plugins: mods have their own section, **Mods**, below the plugins.
 - Commands: the commands and skills built into Claude Code come from its documentation (2.1.358), with the new ones (`/changelog`, `/deep-research`, `/notifications`, `/ship`, `/slides`, `/steward`, `/whiteboard`…) and what each one takes. Claude Code no longer ships readable code, so the list could not be read from the installed version any more and had stopped at 2.1.326.
 - Hooks: the new events `Interrupt` and `PreSkillShellCommand`. Agents: the effort **Extra high**. Keyboard shortcuts: the context `PermissionPrompt`.
 

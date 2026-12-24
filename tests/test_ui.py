@@ -879,10 +879,11 @@ def test_a_renamed_folder_shows_when_the_page_comes_back(page_on_sandbox, tmp_pa
 def test_a_mod_is_shown_copied_and_compared(page_on_sandbox):
     page, errors = page_on_sandbox
     open_tab(page, "plugins")
-    row = '.plug-row:has-text("tool-glance")'
-    assert page.inner_text(f"{row} [data-mod]") == "mod"
+    row = '#mods .plug-row:has-text("tool-glance")'  # in its own section, not among the plugins
+    page.wait_for_selector(row)
+    assert page.locator('.plug-row:has-text("tool-glance")').count() == 1
     assert "Adds: Pane, Status line, /tool-calls" in page.inner_text(row)
-    assert page.locator('.plug-row:has-text("commit-helper") [data-mod]').count() == 0  # command hooks: not a mod
+    assert page.locator('#mods .plug-row:has-text("commit-helper")').count() == 0  # command hooks: not a mod
     open_tab(page, "compare")
     page.select_option("#cmp-b", label="Work")
     page.wait_for_selector('[data-cmp="plugin"][data-name="tool-glance@team"]')
@@ -890,7 +891,7 @@ def test_a_mod_is_shown_copied_and_compared(page_on_sandbox):
     page.wait_for_selector("text=The same mods, on or off in both. ✓")
     open_tab(page, "plugins")
     page.click('[data-plugprof="work"]')
-    page.wait_for_selector(f"{row} [data-mod]")
+    page.wait_for_selector(row)
     page.click('[data-plugprof="default"]')
     page.wait_for_selector('.plug-row:has-text("commit-helper") [data-plugcopy]')
     page.click('.plug-row:has-text("commit-helper") [data-plugcopy]')
