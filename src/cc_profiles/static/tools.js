@@ -96,7 +96,7 @@ function renderCompare() {
   if (c.error) { $("#main").innerHTML = `${head}<div class="empty">${esc(c.error)}</div>`; return bindCompare(); }
   if (!d) { $("#main").innerHTML = `${head}<div class="empty">${LOADER} Comparing…</div>`; return bindCompare(); }
   const A = esc(d.a.label), B = esc(d.b.label);
-  const SRC = { local: "settings.local.json", settings: "settings.json" };
+  const SRC = { local: "settings.local.json", settings: "settings.json", global: ".claude.json" };
   const val = (v, src) => `${esc(fmt(v))}${src ? `<span class="src">${SRC[src]}</span>` : ""}`;
   const mark = same => same ? `<span class="okmark">same</span>` : `<span class="badge b-warn">differs</span>`;
   const only = side => `<span class="badge b-warn">only in ${side === "a" ? A : B}</span>`;

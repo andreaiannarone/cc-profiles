@@ -71,7 +71,7 @@ def skills_note(prof):
 # (hidden from the model, /name still works), "off" (hidden from both). It lives in the profile's
 # settings files, not in the skill's folder, so a skill shared by two profiles can be on in one and
 # off in the other. The key is the skill's name: its frontmatter name, else its folder's.
-SKILLS_SCHEMA_VERSION = "2.1.337"
+SKILLS_SCHEMA_VERSION = "2.1.358"
 SKILL_STATES = ("on", "name-only", "user-invocable-only", "off")
 OVERRIDES = "skillOverrides"
 

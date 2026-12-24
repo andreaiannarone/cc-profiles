@@ -382,7 +382,7 @@ function skillCommands(d, q) {
 function builtinCommands(d, q) {
   const match = c => !q || [c.slash, c.description, ...c.aliases].join(" ").toLowerCase().includes(q);
   const list = d.builtin.filter(match), groups = [...new Set(list.map(c => c.group))];
-  return `<div class="ext-head"><h2>Built into Claude Code</h2><span class="hint">${plural(d.builtin.length, "command", "commands")}, read-only. ${d.builtin_source === "installed" ? `Read from your Claude Code ${esc(d.builtin_version)}, so they follow its updates. ` : !d.installed_version ? `Claude Code was not found: this is the list of Claude Code ${esc(d.builtin_version)}. ` : `<span class="warn-note">Your Claude Code ${esc(d.installed_version)} could not be read: this is the list of ${esc(d.builtin_version)}, and some commands may differ.</span> `}Some appear only with some accounts or setups.</span></div>
+  return `<div class="ext-head"><h2>Built into Claude Code</h2><span class="hint">${plural(d.builtin.length, "command", "commands")}, read-only. From the documentation of Claude Code ${esc(d.builtin_version)}${d.installed_version && d.installed_version !== d.builtin_version ? `; yours is ${esc(d.installed_version)}, so a few may differ` : ""}. Some appear only with some accounts or setups.</span></div>
     ${list.length ? `<div class="table" tabindex="0" role="region" aria-label="Commands built into Claude Code"><table><thead><tr><th>Command</th><th>What it does</th><th>Also</th></tr></thead><tbody>
       ${groups.map(g => `<tr class="cmdgroup"><td colspan="3"><b>${esc(g)}</b></td></tr>${list.filter(c => c.group === g).map(c => `<tr>
         <td class="cmdname"><code>${esc(c.slash)}</code>${c.hint ? ` <span class="hint">${esc(c.hint)}</span>` : ""}</td>

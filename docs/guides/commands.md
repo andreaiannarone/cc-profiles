@@ -49,11 +49,11 @@ Every skill you can type as a command is listed under **Skills**, read-only, in 
 
 ## Built into Claude Code
 
-Below your commands and the plugins' ones, **Built into Claude Code** lists Claude Code's own commands (`/compact`, `/model`, `/rewind`, `/usage`…), read-only, in five groups: Conversation, Model and context, Settings, Extensions, Account and help. Each row shows the command with what to type after it, what it does in Claude Code's own words, and its other names (`/cost` and `/stats` open `/usage`). The filter at the top applies to them too.
+Below your commands and the plugins' ones, **Built into Claude Code** lists Claude Code's own commands (`/compact`, `/model`, `/rewind`, `/usage`…), read-only, in five groups: Conversation, Model and context, Settings, Extensions, Account and help. Each row shows the command with what to type after it, what it does, and its other names (`/cost` and `/stats` open `/usage`). The filter at the top applies to them too.
 
-cc-profiles reads the list from the Claude Code you have installed, so it follows its updates: the section's header names that version. Commands Claude Code adds after this version of cc-profiles appear under **New in your version**, and the ones it removes disappear. Some descriptions depend on the setup and cannot be read from Claude Code: those show cc-profiles' own text. If Claude Code is not installed or cannot be read, the section shows the list cc-profiles comes with, and says which version that is.
+The list comes from Claude Code's [documentation](https://code.claude.com/docs/en/commands) and is updated with cc-profiles: the section's header names the version it was checked against, and yours when it differs. To see exactly what your version has, type `/` in Claude Code.
 
-Some commands appear only with some accounts or setups (`/upgrade` with a claude.ai plan, `/chrome` with Claude in Chrome). Commands for one kind of setup only, like Amazon Bedrock or cloud sessions, are left out. The skills that come with Claude Code are in the Skills section above, read from Claude Code the same way.
+Some commands appear only with some accounts or setups (`/upgrade` with a claude.ai plan, `/chrome` with Claude in Chrome). Commands for one kind of setup only, like Amazon Bedrock or cloud sessions, are left out. The skills that come with Claude Code are in the Skills section above.
 
 ## Copy and delete
 

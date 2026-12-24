@@ -1,66 +1,44 @@
 ---
 name: check-settings-schema
-description: Check the Settings tab dropdowns (SETTING_FIELDS in settings.py) against the settings schema inside the installed Claude Code binary, report what changed and update them. Use after a Claude Code update, or when asked whether the settings options are still current.
+description: Check the settings, slash commands and hook events cc-profiles knows (SETTING_FIELDS, BUILTIN_COMMANDS, HOOK_EVENTS) against Claude Code's documentation, report what changed and update them. Use after a Claude Code update, or when asked whether the settings options are still current.
 ---
-# Check the settings schema
+# Check the settings, commands and hook events
 
-The dropdown options in `SETTING_FIELDS` (`src/cc_profiles/settings.py`) come from the settings schema compiled into the Claude Code binary. `SCHEMA_VERSION` records the version they were last checked against. Claude Code does not document this schema, so the only source is the binary itself.
+`SETTING_FIELDS` (`src/cc_profiles/settings.py`), `BUILTIN_COMMANDS` and `BUILTIN_SKILLS` (`slashcommands.py`) and `HOOK_EVENTS` (`hooks.py`) follow Claude Code's documentation. `SCHEMA_VERSION`, `BUILTIN_COMMANDS_VERSION` and `HOOKS_SCHEMA_VERSION` record the version they were last checked against. The Claude Code binary is no source any more: it ships compiled.
 
-## 0. Run the script first
-
-```sh
-.venv/bin/python scripts/check_settings_schema.py            # the claude on PATH
-.venv/bin/python scripts/check_settings_schema.py <binary>   # or a given binary
-```
-
-It reads the binary directly and does steps 1 to 3 below for every field: enum values added or removed (inline lists, lists referenced by name, lists that spread other lists), type changes, missing keys, the `"file": "global"` fields against the `/config` panel, `/config` items that are new or gone compared with its `CONFIG_IDS` mapping, and Claude Code's own slash commands that are new or gone compared with `BUILTIN_COMMANDS` in `slashcommands.py` and bundled skills new or gone compared with `BUILTIN_SKILLS` (the Commands tab reads them from the installed binary, but uses these lists for groups and as a fallback; `BUILTIN_LEFT_OUT` and `SKILLS_LEFT_OUT` list those left out on purpose). For a new one, take its description from the binary (`name:"<command>"`) and update `BUILTIN_COMMANDS_VERSION`. It prints a Markdown report and exits with 0 (no differences), 1 (differences) or 2 (the binary's layout changed and the script needs updating). The same script runs every week in CI (`.github/workflows/claude-code-schema.yml`) and opens an issue when it exits with 1.
-
-Use the manual steps below to confirm what it reports, to read the `.describe("…")` texts, when it exits with 2, or when it flags values *computed at runtime*. When you add or remove a field, or decide to leave a new `/config` item out, update `CONFIG_IDS` (and `LEFT_OUT` for schema values left out on purpose) in the script too.
-
-## 1. Extract the strings
+## 1. Run the script
 
 ```sh
-claude --version
-B="$(readlink -f "$(which claude)")"
-strings -n 6 "$B" > "$TMPDIR/claude-strings.txt"
+.venv/bin/python scripts/check_settings_schema.py
 ```
 
-If the version equals `SCHEMA_VERSION`, say so and stop, unless the user asked for a full check anyway.
+It downloads the settings reference, the commands page, the hooks page and the changelog from code.claude.com and GitHub, and prints a Markdown report. Exit code: 0 no differences, 1 differences, 2 a page could not be read or changed its layout (then update the parser, `parse_*`). The same script runs every week in CI (`.github/workflows/claude-code-schema.yml`) and opens an issue on 1 and 2.
 
-## 2. Look up every field
+To work offline, or on an older copy, save the four pages (`SOURCES`) in a folder and pass `--docs <folder>`.
 
-Fields with `"file": "global"` live in `.claude.json`, not in the settings schema: check them against the `/config` panel instead (search the binary for `{id:"<id>",label:` and read its `options` and the `W(`/`B(` call that writes it). To see whether `/config` gained or lost items, list every `{id:"…",label:` around `{id:"autoCompact",label:"Auto-compact"`: the list that starts there, and the items built just before it (theme, notifications, agents view, Remote Control live in variables or helpers a few KB earlier).
+## 2. Read the entry of each difference
 
-For each entry in `SETTING_FIELDS`, find its schema with:
+Open the entry in the page before changing anything: it says the type, the scope, the default, the version it needs, and whether the key is deprecated.
 
-```sh
-grep -o '<key>:()=>[^)]*' "$TMPDIR/claude-strings.txt" | sort -u
-```
+| The report says | What to do |
+|---|---|
+| new values, values no longer listed | update `options`; a value left out on purpose goes in `LEFT_OUT` |
+| moved to settings.json | replace `_GLOBAL` with `_MOVED` (`legacy_global`), so an old value in `.claude.json` is still read. If the entry says `/config` still writes `.claude.json`, keep `_GLOBAL`, add `also_settings` and list the key in `WRITTEN_IN_GLOBAL` |
+| type changed | change the field's `type` |
+| missing from the settings reference | removed or renamed: do not delete the field without asking |
+| new setting of the /config panel | add a field, or list it in `CONFIG_LEFT_OUT` |
+| new command or skill | add it with a short description, or list it in `COMMANDS_LEFT_OUT` / `SKILLS_LEFT_OUT` when it is for one kind of account or setup only |
+| new event | add it to `HOOK_EVENTS` with a description, and its matchers to `MATCHERS` |
 
-Read the result like this (the one-letter function names change between builds; the shape does not):
-
-| In the binary | Meaning | What the field should be |
-|---|---|---|
-| `effortLevel:()=>j(["low","medium","high","xhigh"])` | enum, listed inline: extract it with `grep -o '<key>:()=>[A-Za-z_$]*(\[[^]]*\])'` | `select` with exactly these values |
-| `editorMode:()=>j(tZr)` | enum, list defined elsewhere: find it with `grep -o '[^A-Za-z0-9_$]tZr=\[[^]]*\]'` | `select` |
-| `ntt=["auto",...nZr]` | a list that includes another one: look up `nZr` the same way and join them | `select` |
-| `language:()=>o().optional(` | any string | `text` (free field, optional `suggest`) |
-| `prefersReducedMotion:()=>H().optional(` | boolean | `bool` |
-| `cleanupPeriodDays:()=>C().int(` | number | `number` |
-| `:()=>import(…)`, `model:()=>o.session.model()` | not the schema (a lazy chunk, unrelated code): ignore it and use the match that ends in `.optional(` or `.describe(` | |
-| no match | the key was removed or renamed | report it; do not delete the field without asking |
-
-The letters (`j`, `o`, `H`, `C`) are from 2.1.288 and change between builds. To learn the current ones, look up a key whose type you know, for example `language` for strings, `prefersReducedMotion` for booleans and `cleanupPeriodDays` for numbers.
-
-Also note the `.describe("…")` text: it can tell when a key is deprecated (as happened with `includeCoAuthoredBy`).
+The script does not cover these; compare them by hand with their page: the subagent fields (`agents.py`, [sub-agents](https://code.claude.com/docs/en/sub-agents)), the keyboard shortcut contexts (`keybindings.py`, [keybindings](https://code.claude.com/docs/en/keybindings)), the states of `skillOverrides` (`extensions.py`), and the prices (`usage.py`, `PRICES_CHECKED`).
 
 ## 3. Report
 
-List, per field: unchanged, new values, removed values, changed type, or missing. Then ask before editing, unless the user asked you to update.
+List what changed, then ask before editing, unless the user asked you to update.
 
 ## 4. Update
 
-- Edit `options` in `SETTING_FIELDS`. Give new values a short label in sentence case (see DESIGN.md). Never drop the user's current value: `field_options()` already keeps a current value that is not in the list, so removing an option from the list is safe.
-- Set `SCHEMA_VERSION` to the checked version, and update the same version in README.md (section *Limitations*).
+- Give new values a short label in sentence case (see DESIGN.md). Never drop the user's current value: `field_options()` already keeps a current value that is not in the list, so removing an option from the list is safe.
+- Set the version constants to the checked version, and the same version in README.md (section *Limitations*).
 - Run `.venv/bin/python -m pytest -n auto`.
 - If a dropdown changed, look at it on the `/sandbox` skill's fake home before calling it done.

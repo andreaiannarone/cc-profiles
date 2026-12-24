@@ -23,10 +23,10 @@ from .core import (
 # ---------------------------------------------------------------------------
 # Claude Code settings
 # ---------------------------------------------------------------------------
-# Dropdown options come from the settings schema inside the Claude Code binary
-# (version SCHEMA_VERSION): where the schema only accepts some values there is a
-# dropdown, where it accepts any string a free text field.
-SCHEMA_VERSION = "2.1.326"
+# Dropdown options come from Claude Code's settings reference
+# (code.claude.com/docs/en/settings-reference, as of SCHEMA_VERSION): where it only accepts
+# some values there is a dropdown, where it accepts any string a free text field.
+SCHEMA_VERSION = "2.1.358"
 # Built-in output styles and their descriptions, as in the Claude Code binary. "default"
 # is left out: it is the same as no value ("— default —" in the UI); field_options()
 # still lists it when a profile has it set explicitly.
@@ -39,11 +39,15 @@ BUILTIN_STYLES = [
 # The fields of Claude Code's /config panel, in groups, plus the attribution texts.
 # "file": "global" marks the keys /config keeps in .claude.json (the profile's global
 # config) instead of settings.json; "also_settings" ones are edited where a settings
-# file already has them. "default" is Claude Code's value when the key is missing;
+# file already has them. "legacy_global" marks the keys Claude Code moved from .claude.json
+# to settings.json: an old value left there still counts while no settings file has the key,
+# so it is read, but a new value goes to settings.json, and going back to the default clears
+# both. "default" is Claude Code's value when the key is missing;
 # "drop_default" fields are removed rather than set to it, as /config does.
 _ON = {"type": "bool", "default": True}
 _OFF = {"type": "bool", "default": False}
 _GLOBAL = {"file": "global"}
+_MOVED = {"legacy_global": True}
 SETTING_FIELDS = [
     # model and replies
     dict(_ON, group="Replies", key="alwaysThinkingEnabled", label="Thinking mode", drop_default=True,
@@ -57,13 +61,13 @@ SETTING_FIELDS = [
          help="Suggest what to ask next"),
     dict(_ON, group="Replies", key="awaySummaryEnabled", label="Session recap", drop_default=True,
          help="A summary of what happened while you were away"),
-    dict(_ON, **_GLOBAL, group="Replies", key="autoCompactEnabled", label="Auto-compact",
+    dict(_ON, **_MOVED, group="Replies", key="autoCompactEnabled", label="Auto-compact",
          help="Compact the conversation when the context fills up"),
     dict(_ON, group="Replies", key="precomputeCompactionEnabled", label="Precompute compaction",
          help="Prepare the compaction in advance, so it takes less time"),
     dict(_ON, group="Replies", key="idleCompaction", label="Idle compaction",
          help="Compact a long conversation while the session is idle"),
-    dict(_ON, **_GLOBAL, group="Replies", key="fileCheckpointingEnabled", label="Rewind code (checkpoints)",
+    dict(_ON, **_MOVED, group="Replies", key="fileCheckpointingEnabled", label="Rewind code (checkpoints)",
          help="Keep snapshots of the files Claude edits, to undo them with /rewind"),
     {"group": "Replies", "key": "permissions.defaultMode", "type": "select", "default": "default", "label": "Default permission mode",
      "help": "How a session starts: asking first, planning, or editing on its own",
@@ -74,30 +78,30 @@ SETTING_FIELDS = [
     dict(_ON, group="Replies", key="enableArtifact", label="Artifacts", drop_default=True,
          help="Claude can publish pages to claude.ai; off, it never does"),
     # interface
-    {"group": "Interface", "key": "theme", "type": "select", "default": "dark", "label": "Theme", "file": "global", "also_settings": True,
+    {"group": "Interface", "key": "theme", "type": "select", "default": "dark", "label": "Theme", "legacy_global": True,
      "help": "Colors of the terminal UI; custom themes (custom:…) are kept",
      "options": [("auto", "Auto"), ("dark", "Dark"), ("light", "Light"), ("dark-daltonized", "Dark, colorblind-friendly"),
                  ("light-daltonized", "Light, colorblind-friendly"), ("dark-ansi", "Dark, ANSI colors only"),
                  ("light-ansi", "Light, ANSI colors only")]},
     dict(_ON, group="Interface", key="spinnerTipsEnabled", label="Show tips", help="Tips while Claude works"),
     dict(_OFF, group="Interface", key="prefersReducedMotion", label="Reduce motion", help="Fewer animations"),
-    dict(_OFF, **_GLOBAL, group="Interface", key="verbose", label="Verbose output", help="Show tool calls and results in full"),
-    dict(_ON, **_GLOBAL, group="Interface", key="terminalProgressBarEnabled", label="Terminal progress bar",
+    dict(_OFF, **_MOVED, group="Interface", key="verbose", label="Verbose output", help="Show tool calls and results in full"),
+    dict(_ON, **_MOVED, group="Interface", key="terminalProgressBarEnabled", label="Terminal progress bar",
          help="Progress in the terminal's tab or title bar, where the terminal supports it"),
-    dict(_ON, **_GLOBAL, group="Interface", key="showTurnDuration", label="Show turn duration",
+    dict(_ON, **_MOVED, group="Interface", key="showTurnDuration", label="Show turn duration",
          help="How long each reply took"),
     {"group": "Interface", "key": "timeFormat", "type": "select", "default": "auto", "label": "Time format", "help": "How times are shown",
      "options": [("auto", "Auto"), ("12-hour", "12-hour"), ("24-hour", "24-hour"), ("24-hour-utc", "24-hour, UTC")]},
     {"group": "Interface", "key": "defaultView", "type": "select", "label": "Default view",
      "help": "Show the whole transcript, or only the conversation",
      "options": [("transcript", "Transcript"), ("chat", "Chat")]},
-    dict(_ON, **_GLOBAL, group="Interface", key="autoScrollEnabled", label="Auto-scroll", help="Follow the output as it arrives"),
+    dict(_ON, **_MOVED, group="Interface", key="autoScrollEnabled", label="Auto-scroll", help="Follow the output as it arrives"),
     dict(_ON, **_GLOBAL, group="Interface", key="prStatusFooterEnabled", label="Show PR status footer",
          help="The status of the branch's pull request under the prompt"),
     # editor and files
-    {"group": "Editor and files", "key": "editorMode", "type": "select", "default": "normal", "label": "Editor mode", "file": "global",
-     "also_settings": True, "help": "Key bindings for the prompt input", "options": [("normal", "Normal"), ("vim", "Vim")]},
-    dict(_ON, **_GLOBAL, group="Editor and files", key="respectGitignore", label="Respect .gitignore in file picker",
+    {"group": "Editor and files", "key": "editorMode", "type": "select", "default": "normal", "label": "Editor mode",
+     "legacy_global": True, "help": "Key bindings for the prompt input", "options": [("normal", "Normal"), ("vim", "Vim")]},
+    dict(_ON, **_GLOBAL, also_settings=True, group="Editor and files", key="respectGitignore", label="Respect .gitignore in file picker",
          help="Files ignored by git are left out of @ mentions"),
     dict(_OFF, **_GLOBAL, group="Editor and files", key="copyFullResponse", label="Skip the /copy picker",
          help="/copy copies the whole last reply at once"),
@@ -124,7 +128,7 @@ SETTING_FIELDS = [
     dict(_OFF, group="Voice", key="voice.autoSubmit", label="Send on release",
          help="Send the prompt when you release the key (Hold to talk only)"),
     {"group": "Notifications and updates", "key": "preferredNotifChannel", "type": "select", "default": "auto", "label": "Notifications",
-     "file": "global", "help": "How Claude Code tells you it needs you",
+     "legacy_global": True, "help": "How Claude Code tells you it needs you",
      "options": [("auto", "Auto"), ("iterm2", "iTerm2"), ("terminal_bell", "Terminal bell"),
                  ("iterm2_with_bell", "iTerm2 with bell"), ("kitty", "Kitty"), ("ghostty", "Ghostty"),
                  ("notifications_disabled", "Off")]},
@@ -234,9 +238,15 @@ def home_file(fd):
     return "global" if fd and fd.get("file") == "global" else "settings"
 
 
+def in_global(fd):
+    """Whether .claude.json can hold a field's value: its own file, or its old one."""
+    return bool(fd) and (home_file(fd) == "global" or bool(fd.get("legacy_global")))
+
+
 def effective(prof, key):
     """Value in use and the file it comes from: settings.local.json wins over settings.json;
-    the keys /config keeps in .claude.json are read there ("global")."""
+    the keys /config keeps in .claude.json, and old values of those it moved out, are read
+    there ("global")."""
     fd = FIELD_BY_KEY.get(key)
     if home_file(fd) == "settings" or fd.get("also_settings"):
         f = settings_files(prof)
@@ -244,11 +254,24 @@ def effective(prof, key):
             found, value = get_key(load_settings(f[which])[0], key)
             if found:
                 return value, which
-    if home_file(fd) == "global":
+    if in_global(fd):
         found, value = get_key(global_config(prof), key)
         if found:
             return value, "global"
     return None, None
+
+
+def write_places(prof, key, value):
+    """The files a save of one profile writes: where the value lives, or the key's own file.
+    A key moved out of .claude.json is never written there again; back to the default, the
+    old value goes too, or it would count again."""
+    fd, src = FIELD_BY_KEY.get(key), effective(prof, key)[1]
+    if fd and fd.get("legacy_global"):
+        if value is None:
+            old = src != "global" and get_key(global_config(prof), key)[0]
+            return [src or "settings"] + (["global"] if old else [])
+        return ["settings" if src == "global" else src or "settings"]
+    return [src or home_file(fd)]
 
 
 def field_path(prof, which):
@@ -367,17 +390,21 @@ def op_setting(pid, key, value):
     prof = profile(pid)
     fd = setting_field(key)
     value = check_setting_value(fd, prof, value)
-    _, src = effective(prof, key)
-    which = src or home_file(fd)
-    path = field_path(prof, which)
+    places = write_places(prof, key, value)
+    path = field_path(prof, places[0])
     bk = Backup("setting", f"{fd['label']} of {prof['label']}")
-    write_field(prof, which, key, value, bk)
+    for which in places:
+        write_field(prof, which, key, value, bk)
     if value is None:
         msg = f"{fd['label']}: back to the default."
     else:
         msg = f"Saved in {os.path.basename(path)}: {fd['label'].lower()} = {show_value(fd, prof, value)}{shared_note(path)}."
-    bk.note(f"{key} = {json.dumps(value, ensure_ascii=False)} in {os.path.basename(path)}")
+    bk.note(f"{key} = {json.dumps(value, ensure_ascii=False)} in {place_names(prof, places)}")
     return {"message": msg, "backup": bk.close()}
+
+
+def place_names(prof, places):
+    return ", ".join(os.path.basename(field_path(prof, w)) for w in places)
 
 
 def op_settings_many(pid, values):
@@ -390,9 +417,10 @@ def op_settings_many(pid, values):
     bk = Backup("settings", f"{len(checked)} setting{'s' if len(checked) != 1 else ''} of {prof['label']}")
     shown = []
     for fd, value in checked:
-        which = effective(prof, fd["key"])[1] or home_file(fd)
-        write_field(prof, which, fd["key"], value, bk)
-        bk.note(f"{fd['key']} = {json.dumps(value, ensure_ascii=False)} in {os.path.basename(field_path(prof, which))}")
+        places = write_places(prof, fd["key"], value)
+        for which in places:
+            write_field(prof, which, fd["key"], value, bk)
+        bk.note(f"{fd['key']} = {json.dumps(value, ensure_ascii=False)} in {place_names(prof, places)}")
         shown.append(f"{fd['label'].lower()} = {show_value(fd, prof, value)}")
     return {"message": f"Saved {len(checked)} setting{'s' if len(checked) != 1 else ''}: " + "; ".join(shown) + ".",
             "backup": bk.close()}
@@ -419,10 +447,10 @@ def setting_targets(prof, key, value):
     f, fd = settings_files(prof), FIELD_BY_KEY.get(key)
     if value is None:
         found = [w for w in ("local", "settings") if get_key(load_settings(f[w])[0], key)[0]]
-        if home_file(fd) == "global" and get_key(global_config(prof), key)[0]:
+        if in_global(fd) and get_key(global_config(prof), key)[0]:
             found.append("global")
         return found
-    return [effective(prof, key)[1] or home_file(fd)]
+    return write_places(prof, key, value)
 
 
 def no_targets(plan):

@@ -41,8 +41,7 @@ The code is one module per area. Each module imports only from the ones above it
 | `mods.py` | Claude Code mods recognised among the installed plugins, and what each one does, read from its source (read-only) |
 | `search.py` | global search and profile comparison (read-only) |
 | `command.py` | the `/cc-profiles` command file |
-| `claudebinary.py` | Claude Code's own slash commands and bundled skills, read from the installed binary (mapped, not loaded) and kept in `~/.cc-profiles/claude-commands.json` until it changes (read-only) |
-| `slashcommands.py` | custom slash commands (`commands/**/*.md`, a subfolder for a namespace): create, edit, copy to one profile or to all, delete; `/cc-profiles` and plugin commands read-only; Claude Code's own commands and skills (`BUILTIN_COMMANDS`, `BUILTIN_SKILLS`: groups, and the fallback when the binary cannot be read) |
+| `slashcommands.py` | custom slash commands (`commands/**/*.md`, a subfolder for a namespace): create, edit, copy to one profile or to all, delete; `/cc-profiles` and plugin commands read-only; Claude Code's own commands and skills (`BUILTIN_COMMANDS`, `BUILTIN_SKILLS`, from its documentation) |
 | `macapp.py` | `cc-profiles install-app`: the Mac app in `~/Applications`, put together from `app/main.swift` (compiled into the package by `scripts/build_app.py`), its Info.plist, launch.json and icon (drawn in Python); kept up to date at every start |
 | `linuxapp.py` | the Linux app: a marked desktop entry and icon in `~/.local/share`, kept up to date at every start; `cc-profiles open` then shows the page in a Chromium-based browser in app mode |
 | `terminal.py` | Continue in… (a conversation resumed in another profile, its project shared first if needed); Open in Terminal: a project's folder in a new terminal window with Claude Code in a profile, through a script that deletes itself. Terminal, iTerm or Ghostty on macOS; on Linux, in a graphical session, a fixed list of terminal programs found on the `PATH` (`LINUX_TERMINALS`) |
@@ -98,7 +97,7 @@ Claude Code names project folders with `san(path)`, which loses information (`/`
 
 ### Caches
 
-A large home has tens of thousands of conversation files, so listings keep what they read. Every cache is read-only and lives in the server process; none is written to disk, except the plan limits' daily history (below) and Claude Code's own commands read from its binary (`~/.cc-profiles/claude-commands.json`, `claudebinary.py`).
+A large home has tens of thousands of conversation files, so listings keep what they read. Every cache is read-only and lives in the server process; none is written to disk, except the plan limits' daily history (below).
 
 | Cache | Where | Keyed on |
 |---|---|---|

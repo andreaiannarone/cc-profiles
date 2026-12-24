@@ -119,18 +119,12 @@ At start, Claude Code deletes conversations older than `cleanupPeriodDays` (30 w
 
 ## Settings schema
 
-Claude Code validates settings with a schema compiled into its binary. To see the accepted values of a setting:
+Claude Code documents its settings in the [settings reference](https://code.claude.com/docs/en/settings-reference): for each key, the files it can go in (**Scope**), its **Type** with the accepted values, and its default. `Global config` as the scope means `.claude.json`; any other key goes in a settings file. (Up to 2.1.352 or so the schema could also be read in the JavaScript inside the binary, which now ships compiled.)
 
-```sh
-strings -n 6 "$(readlink -f "$(which claude)")" | grep -o 'effortLevel:()=>[^)]*)' | head -1
-# effortLevel:()=>B(["low","medium","high","xhigh"])
-```
+- A key with a list of values gets a dropdown in the UI, one that takes any string a free text field.
+- Several `/config` settings moved from `.claude.json` to `settings.json` (`theme`, `editorMode`, `verbose`, `autoCompactEnabled`…). Claude Code still reads an old value in `.claude.json` when no settings file has the key: `legacy_global` in `SETTING_FIELDS`.
 
-- `B([...])` is an enum: the UI shows a dropdown.
-- `o()` is any string: the UI shows a free text field.
-- `B(name)` refers to a list defined elsewhere as `name=[...]`.
-
-The values used by the UI are in `SETTING_FIELDS` in `settings.py`, checked against `SCHEMA_VERSION`. When updating them, keep any current value that is not in the new list as a selectable option.
+The values used by the UI are in `SETTING_FIELDS` in `settings.py`, checked against `SCHEMA_VERSION` by `scripts/check_settings_schema.py`. When updating them, keep any current value that is not in the new list as a selectable option.
 
 ## Login
 

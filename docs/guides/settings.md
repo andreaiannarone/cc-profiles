@@ -21,10 +21,10 @@ The same settings as the `/config` panel of Claude Code, in groups, plus two tha
 | Language | `language` | free text |
 | Prompt suggestions | `promptSuggestionEnabled` | on/off, on by default |
 | Session recap | `awaySummaryEnabled` | on/off, on by default |
-| Auto-compact | `autoCompactEnabled` ¹ | on/off, on by default |
+| Auto-compact | `autoCompactEnabled` ² | on/off, on by default |
 | Precompute compaction | `precomputeCompactionEnabled` | on/off, on by default |
 | Idle compaction | `idleCompaction` | on/off, on by default |
-| Rewind code (checkpoints) | `fileCheckpointingEnabled` ¹ | on/off, on by default |
+| Rewind code (checkpoints) | `fileCheckpointingEnabled` ² | on/off, on by default |
 | Default permission mode | `permissions.defaultMode` | `default`, `plan`, `acceptEdits`, `auto`, `dontAsk` |
 | Use auto mode during plan | `useAutoModeDuringPlan` | on/off, on by default |
 | Artifacts | `enableArtifact` | on/off, on by default: off, Claude never publishes pages to claude.ai |
@@ -32,16 +32,16 @@ The same settings as the `/config` panel of Claude Code, in groups, plus two tha
 | Theme | `theme` ² | `auto`, `dark`, `light`, `dark-daltonized`, `light-daltonized`, `dark-ansi`, `light-ansi` |
 | Show tips | `spinnerTipsEnabled` | on/off, on by default |
 | Reduce motion | `prefersReducedMotion` | on/off |
-| Verbose output | `verbose` ¹ | on/off |
-| Terminal progress bar | `terminalProgressBarEnabled` ¹ | on/off, on by default |
-| Show turn duration | `showTurnDuration` ¹ | on/off, on by default |
+| Verbose output | `verbose` ² | on/off |
+| Terminal progress bar | `terminalProgressBarEnabled` ² | on/off, on by default |
+| Show turn duration | `showTurnDuration` ² | on/off, on by default |
 | Time format | `timeFormat` | `auto`, `12-hour`, `24-hour`, `24-hour-utc` |
 | Default view | `defaultView` | `transcript`, `chat` |
-| Auto-scroll | `autoScrollEnabled` ¹ | on/off, on by default |
+| Auto-scroll | `autoScrollEnabled` ² | on/off, on by default |
 | Show PR status footer | `prStatusFooterEnabled` ¹ | on/off, on by default |
 | **Editor and files** | | |
 | Editor mode | `editorMode` ² | `normal`, `vim` |
-| Respect .gitignore in file picker | `respectGitignore` ¹ | on/off, on by default |
+| Respect .gitignore in file picker | `respectGitignore` ³ | on/off, on by default |
 | Skip the /copy picker | `copyFullResponse` ¹ | on/off |
 | Copy on select | `copyOnSelect` ¹ | on/off, on by default |
 | Show last response in external editor | `externalEditorContext` ¹ | on/off |
@@ -54,7 +54,7 @@ The same settings as the `/config` panel of Claude Code, in groups, plus two tha
 | How to talk | `voice.mode` | `hold` (default: hold the key while you talk), `tap` (tap to start, tap to stop and send) |
 | Send on release | `voice.autoSubmit` | on/off: send the prompt when you release the key, with `hold` only |
 | **Notifications and updates** | | |
-| Notifications | `preferredNotifChannel` ¹ | `auto`, `iterm2`, `terminal_bell`, `iterm2_with_bell`, `kitty`, `ghostty`, `notifications_disabled` |
+| Notifications | `preferredNotifChannel` ² | `auto`, `iterm2`, `terminal_bell`, `iterm2_with_bell`, `kitty`, `ghostty`, `notifications_disabled` |
 | Auto-update channel | `autoUpdatesChannel` | `latest`, `stable` |
 | **Commits and pull requests** | | |
 | Commit attribution | `attribution.commit` | on/off, on by default: off saves an empty text (no attribution), on removes the key; a custom text counts as on and is kept |
@@ -65,7 +65,8 @@ The same settings as the `/config` panel of Claude Code, in groups, plus two tha
 | Turn off all hooks | `disableAllHooks` | on/off: no hook runs, from settings files or plugins, and neither does the status line |
 
 ¹ Kept in the profile's `.claude.json`, as `/config` does, not in `settings.json`. Claude Code re-reads that file before it writes it, so a change made here is not lost; an open session picks it up when it restarts.
-² Edited where a settings file already has it, otherwise in `.claude.json`, as `/config` does.
+² Claude Code moved this setting from `.claude.json` to `settings.json`. A value an older version left in `.claude.json` still counts while no settings file has the key, so it is shown; a change is saved in `settings.json`, and × removes both.
+³ Read from a settings file that has it, otherwise from `.claude.json`, where `/config` writes it.
 
 Settings that `/config` turns on by removing the key (Thinking mode, Prompt suggestions, Session recap, Artifacts) are removed here too when you turn them on, and so is **Turn off all hooks** when you turn it off. The model is picked with `/model` in Claude Code, so it is not listed here. Effort level and the renderer are not in `/config` either: edit them in the advanced editor.
 
@@ -75,7 +76,7 @@ Changes in **General** are not saved one by one: each changed row is marked, and
 
 For each setting you see:
 
-- **where the value comes from**: `settings.local.json` (violet, because it wins over `settings.json`), `settings.json`, `.claude.json`, or *default*. Saving writes to the file the value comes from, so a change is never hidden by a local override.
+- **where the value comes from**: `settings.local.json` (violet, because it wins over `settings.json`), `settings.json`, `.claude.json`, or *default*. Saving writes to the file the value comes from, so a change is never hidden by a local override (except for the settings marked ², which never go back to `.claude.json`).
 - **×** to go back to the default (the setting is removed when you save).
 - **the other profiles' values**, with *copy* to take one.
 - **Apply to all…**, when another profile has a different value: gives every other profile the value saved in this one.

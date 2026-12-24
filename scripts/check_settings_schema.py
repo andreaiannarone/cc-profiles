@@ -1,360 +1,150 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Andrea Iannarone
-"""Check SETTING_FIELDS against the settings schema inside a Claude Code binary.
+"""Check what cc-profiles knows of Claude Code against Claude Code's own documentation.
 
-    python scripts/check_settings_schema.py [path/to/claude] [--output report.md]
+    python scripts/check_settings_schema.py [--docs FOLDER] [--output report.md]
 
-Without a path it checks the `claude` found on PATH. It reads the binary's bytes
-(no `strings` needed), prints a Markdown report and exits with 1 when something
-differs, 2 when the binary cannot be read or no longer looks like this script
-expects, 0 when everything matches.
+It downloads four public pages (SOURCES), or reads them from FOLDER, prints a Markdown
+report and exits with 1 when something differs, 2 when a page cannot be read or no longer
+looks like this script expects, 0 when everything matches.
 
-Claude Code does not document its settings schema: it is compiled into the binary
-as minified JavaScript, so this script looks for shapes, not for names. A top-level
-key is `key:()=>j(["a","b"]).optional()...`; a nested one (permissions.defaultMode)
-is `defaultMode:j(...).optional()`. One-letter function names change between builds,
-so the script learns them from keys whose type is known (REFERENCE_KEYS). Lists can
-be inline, referenced by name (`j(abc)` with `abc=[...]`) or spread other lists
-(`["auto",...abc]`).
+- SETTING_FIELDS (settings.py) against the settings reference: keys that are gone, a type or
+  a list of values that changed, a key that moved between settings.json and .claude.json,
+  and settings the reference places in the /config panel that this project does not know.
+- BUILTIN_COMMANDS and BUILTIN_SKILLS (slashcommands.py) against the commands page.
+- HOOK_EVENTS (hooks.py) against the hooks page.
 
-Fields with "file": "global" live in .claude.json, not in the settings schema: they
-are checked against the items of the /config panel instead (`{id:"...",label:...}`).
-CONFIG_IDS maps every /config item this project knows to its SETTING_FIELDS key
-(None: known, deliberately not in the Settings tab), so new and removed items show up.
-
-The same report lists Claude Code's own slash commands and bundled skills that BUILTIN_COMMANDS
-and BUILTIN_SKILLS (slashcommands.py) do not know yet, and the ones they list that are gone.
-The Commands tab reads them from the installed binary itself (claudebinary.py, the same parser),
-but uses these lists for groups and as a fallback. Those left out on purpose (internal, or for
-one kind of setup only) are in BUILTIN_LEFT_OUT and SKILLS_LEFT_OUT.
+Until 2.1.352 or so the same facts were read from the JavaScript inside the Claude Code
+binary; it now ships compiled, with no source to read.
 """
 
 import argparse
 import os
 import re
-import shutil
 import sys
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-# /config item id -> SETTING_FIELDS key, or None for an item the Settings tab leaves out on purpose.
-CONFIG_IDS = {
-    "autoCompact": "autoCompactEnabled",
-    "autoContinueAtUsageLimit": None,
-    "remoteHomeSettings": None,
-    "unattendedServing": None,
-    "switchModelsOnFlag": None,
-    "tips": "spinnerTipsEnabled",
-    "feedbackDrafts": None,
-    "reduceMotion": "prefersReducedMotion",
-    "thinking": "alwaysThinkingEnabled",
-    "fast": None,
-    "promptSuggestionEnabled": "promptSuggestionEnabled",
-    "recap": "awaySummaryEnabled",
-    "checkpoints": "fileCheckpointingEnabled",
-    "orgMemoryRead": None,
-    "orgMemoryWrites": None,
-    "workflows": None,
-    "workflowKeywordTriggerEnabled": None,
-    "workflowSizeGuideline": None,
-    "artifacts": "enableArtifact",
-    "verbose": "verbose",
-    "progressBar": "terminalProgressBarEnabled",
-    "showStatusInTerminalTab": None,
-    "turnDuration": "showTurnDuration",
-    "precomputeCompactionEnabled": "precomputeCompactionEnabled",
-    "idleCompaction": "idleCompaction",
-    "timestamps": None,
-    "clawdFileProgress": None,  # @internal: Clawd carrying a file to or from a connector, cosmetic
-    "timeFormat": "timeFormat",
-    "permissionMode": "permissions.defaultMode",
-    "worktreeBaseRef": "worktree.baseRef",
-    "useAutoModeDuringPlan": "useAutoModeDuringPlan",
-    "gitignore": "respectGitignore",
-    "copyFullResponse": "copyFullResponse",
-    "copyOnSelect": "copyOnSelect",
-    "autoScroll": "autoScrollEnabled",
-    "agentsView": None,
-    "defaultToAgentsView": None,
-    "leftArrowOpensAgents": None,
-    "autoUpdatesChannel": "autoUpdatesChannel",
-    "theme": "theme",
-    "notifChannel": "preferredNotifChannel",
-    "inputNeededNotifEnabled": None,
-    "agentPushNotifEnabled": None,
-    "outputStyle": "outputStyle",
-    "defaultView": "defaultView",
-    "language": "language",
-    "editor": "editorMode",
-    "askUserQuestionTimeout": None,
-    "modelProposedGoals": None,
-    "externalEditorContext": "externalEditorContext",
-    "prStatus": "prStatusFooterEnabled",
-    "model": None,  # picked with /model; removed from the Settings tab in 0.4.3
-    "diffTool": "diffTool",
-    "autoConnectIde": "autoConnectIde",
-    "autoInstallIdeExtension": "autoInstallIdeExtension",
-    "chrome": None,
-    "teammateMode": None,
-    "dialogExpiry": None,
-    "crossSessionInbound": None,
-    "showExternalIncludesDialog": None,
-    "apiKey": None,
-    "remoteControl": None,
+SOURCES = {
+    "settings-reference.md": "https://code.claude.com/docs/en/settings-reference.md",
+    "commands.md": "https://code.claude.com/docs/en/commands.md",
+    "hooks.md": "https://code.claude.com/docs/en/hooks.md",
+    "CHANGELOG.md": "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md",
 }
-# Values the schema accepts that the Settings tab leaves out on purpose: not reported as new.
+# Settings of the /config panel that the Settings tab leaves out on purpose.
+CONFIG_LEFT_OUT = {
+    "agentPushNotifEnabled", "askUserQuestionTimeout", "autoContinueAtUsageLimit", "claudeInChromeDefaultEnabled",
+    "defaultToAgentsView", "dialogExpiry", "enableWorkflows", "inputNeededNotifEnabled", "leftArrowOpensAgents",
+    "remoteControlAtStartup", "switchModelsOnFlag", "workflowKeywordTriggerEnabled",
+}
+# Fields the reference does not list, checked by hand.
+UNDOCUMENTED = {"defaultView"}
+# Values Claude Code accepts that the Settings tab leaves out on purpose: not reported as new.
 LEFT_OUT = {
-    "permissions.defaultMode": {"bypassPermissions"},  # only from the command line, never as a saved default
-    "autoUpdatesChannel": {"rc"},  # the schema describes it as "latest or stable"; /config does not offer it
+    # bypassPermissions: only from the command line, never as a saved default; manual: the same as default
+    "permissions.defaultMode": {"bypassPermissions", "manual"},
+    "theme": {"custom:<slug>"},  # a custom theme already set is kept
 }
-# Keys whose type is known, to learn the minified function names of this build.
-REFERENCE_KEYS = {"enum": "effortLevel", "string": "language", "bool": "prefersReducedMotion",
-                  "number": "cleanupPeriodDays"}
-PANEL_START = b'{id:"autoCompact",label:"Auto-compact"'
-# Some items are built just before the panel's list (in variables, or a helper like theme's): look back this far.
-PANEL_LOOKBEHIND = 30000
-MODIFIERS = ("optional", "describe", "catch", "default", "nullable", "transform", "refine", "superRefine")
-IDENT = rb"[A-Za-z_$][\w$]*"
+# "Any file" in the reference, but /config still writes it in .claude.json.
+WRITTEN_IN_GLOBAL = {"respectGitignore"}
+# Commands and skills left out of the Commands tab on purpose: for one kind of account or setup
+# (Bedrock, Vertex, Enterprise, cloud sessions, Slack…), an alias, or here for a few weeks only.
+COMMANDS_LEFT_OUT = {
+    "access", "agents", "artifacts", "auto-mode-setup", "autofix-pr", "big-bets", "buddy", "cd", "color", "desktop",
+    "heapdump", "import", "install-slack-app", "list-agents", "mobile", "passes", "project", "radio",
+    "rate-limit-options", "remote-control", "remote-env", "review", "setup-bedrock", "setup-vertex", "stickers",
+    "stop", "tags", "team-onboarding", "teleport", "ultrareview", "usage-credits", "web-setup", "workflows",
+}
+SKILLS_LEFT_OUT = {
+    "artifact-capabilities", "artifact-diagramming", "claude-approvals", "dataviz", "design", "design-sync",
+    "eval-builder", "verify", "workflow-authoring",
+}
+# What they take is too long for the table: shortened there.
+HINT_SHORTENED = {"claude-api", "code-review"}
+# Fewer than these and the page is not what it was: nothing is compared.
+MIN_KEYS, MIN_COMMANDS, MIN_EVENTS = 100, 50, 15
 
 
 class SchemaError(Exception):
-    """The binary does not look like a Claude Code build this script understands."""
+    """A page does not look like this script understands."""
 
 
-def find_claude():
-    path = shutil.which("claude")
-    if not path:
-        for d in ("~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"):
-            p = os.path.join(os.path.expanduser(d), "claude")
-            if os.path.exists(p):
-                path = p
-                break
-    return os.path.realpath(path) if path else None
+def load(folder=None):
+    """{name: text} of every page in SOURCES, downloaded or read from a folder."""
+    pages = {}
+    for name, url in SOURCES.items():
+        try:
+            if folder:
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    pages[name] = f.read()
+            else:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; docs-check)"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    pages[name] = r.read().decode("utf-8")
+        except (OSError, ValueError) as e:
+            raise SchemaError(f"{name} could not be read ({e}).")
+    return pages
 
 
-def find_version(data):
-    m = re.search(rb'VERSION:"(\d+\.\d+\.\d+)"', data)
-    return m.group(1).decode() if m else None
+def parse_type(section):
+    """(kind, values) from an entry's Type line and the values listed under it."""
+    m = re.search(r"^\* \*\*Type\*\*: (.*)$((?:\n  .*)*)", section, re.M)
+    if not m:
+        return "other", []
+    text = m.group(1)
+    if text.startswith("string, one of"):
+        return "enum", re.findall(r'^  \* `"([^"]*)"`', m.group(2), re.M)
+    for start, kind in (("Boolean", "bool"), ("string", "string"), ("number", "number"), ("array", "list")):
+        if text.startswith(start):
+            return kind, []
+    return "other", []
 
 
-def scan_expr(data, start, limit=4000, commas=True):
-    """The JavaScript expression starting at `start`, up to its end (`,` `}` `)` `]` at
-    depth 0) or to a zod modifier at depth 0 (`.optional(`, `.describe(`...). Returns
-    (base expression, full expression). With commas=False a comma does not end it: for
-    the body of a list, up to its closing bracket."""
-    depth, i, quote, base_end = 0, start, None, None
-    end = min(len(data), start + limit)
-    while i < end:
-        c = data[i:i + 1]
-        if quote:
-            if c == b"\\":
-                i += 2
-                continue
-            if c == quote:
-                quote = None
-        elif c in (b'"', b"'", b"`"):
-            quote = c
-        elif c in b"([{":
-            depth += 1
-        elif c in b")]}":
-            if depth == 0:
-                break
-            depth -= 1
-        elif c == b"," and depth == 0 and commas:
-            break
-        elif c == b"." and depth == 0 and base_end is None:
-            m = re.match(rb"\.(\w+)\(", data[i:i + 20])
-            if m and m.group(1).decode() in MODIFIERS:
-                base_end = i
-        i += 1
-    return data[start:base_end if base_end is not None else i], data[start:i]
+def parse_settings(text):
+    """{key: {"scope", "kind", "values", "config", "text"}} from the settings reference."""
+    scopes = dict(re.findall(r"^\| \[`([^`]+)`\]\([^)]*\) \|.*\| ([^|]+?) \|$", text, re.M))
+    out = {}
+    for m in re.finditer(r"^### `([^`]+)`\n(.*?)(?=^#{2,3} |\Z)", text, re.M | re.S):
+        key, section = m.group(1), m.group(2)
+        if key in scopes:
+            kind, values = parse_type(section)
+            out[key] = {"scope": scopes[key], "kind": kind, "values": values, "text": section,
+                        "config": bool(re.search(r"[Aa]ppears in `/config`", section))}
+    if len(out) < MIN_KEYS:
+        raise SchemaError(f"The settings reference has {len(out)} entries this script can read, fewer than {MIN_KEYS}.")
+    return out
 
 
-def finds(data, needle, lo=0, hi=None):
-    """Positions of `needle` in data[lo:hi]. bytes.find is much faster than a regex
-    on a 200 MB binary."""
-    hi = len(data) if hi is None else hi
-    pos = data.find(needle, lo, hi)
-    while pos >= 0:
-        yield pos
-        pos = data.find(needle, pos + 1, hi)
+def parse_commands(text):
+    """{name: {"hint", "skill", "removed"}} from the table of the commands page."""
+    out = {}
+    for m in re.finditer(r"^\| `/([a-z0-9-]+)(?: ([^`]*))?` \| (.*) \|$", text, re.M):
+        name, hint, desc = m.group(1), (m.group(2) or "").replace("\\|", "|").strip(), m.group(3)
+        out[name] = {"hint": hint, "skill": desc.startswith("**[Skill]"), "removed": desc.startswith("Removed")}
+    if len(out) < MIN_COMMANDS:
+        raise SchemaError(f"The commands page has {len(out)} commands this script can read, fewer than {MIN_COMMANDS}.")
+    return out
 
 
-def schema_expr(data, key):
-    """(base, full, position) of the schema of a SETTING_FIELDS key, or None. A top-level
-    key is `key:()=>X(...)`; a nested one, or one inside an object schema, `key:X(...)`."""
-    parts = key.split(".")
-    needle = parts[-1].encode() + b":"
-    tries = []
-    if len(parts) > 1:  # first look right after the parent's own schema, if it has one inline
-        parent = parts[-2].encode() + b":()=>"
-        tries += [(False, p, p + 6000) for p in finds(data, parent) if data[p - 1:p] in (b",", b"{")]
-    tries += [(True, 0, len(data)), (False, 0, len(data))]
-    for lazy, lo, hi in tries:
-        for p in finds(data, needle, lo, hi):
-            if data[p - 1:p] not in (b",", b"{", b"("):
-                continue
-            start = p + len(needle)
-            if lazy:
-                if not data.startswith(b"()=>", start):
-                    continue
-                start += 4
-            if not re.match(IDENT + rb"\(", data[start:start + 40]):
-                continue
-            base, full = scan_expr(data, start)
-            if (b".optional(" in full or b".describe(" in full) and not base.startswith(b"import("):
-                return base, full, start
-    return None
+def parse_events(text):
+    """The events of the hooks page: the first column of the table that lists them all."""
+    m = re.search(r"^\| Event +\| .*\n\|[ :|-]+\n((?:\| `\w+` .*\n)+)", text, re.M)
+    events = re.findall(r"^\| `(\w+)`", m.group(1), re.M) if m else []
+    if len(events) < MIN_EVENTS:
+        raise SchemaError(f"The hooks page lists {len(events)} events this script can read, fewer than {MIN_EVENTS}.")
+    return events
 
 
-def head(expr):
-    m = re.match(rb"(" + IDENT + rb")\(", expr)
+def parse_version(text):
+    m = re.search(r"^## (\d+\.\d+\.\d+)", text, re.M)
     return m.group(1) if m else None
 
 
-def learn_letters(data):
-    letters = {}
-    for kind, key in REFERENCE_KEYS.items():
-        found = schema_expr(data, key)
-        if not found:
-            raise SchemaError(f"Reference key `{key}` not found: cannot learn this build's {kind} function.")
-        letters[kind] = head(found[0])
-    return letters
-
-
-def split_items(text):
-    """Items of a JavaScript array body, split on top-level commas."""
-    items, depth, quote, cur = [], 0, None, ""
-    i = 0
-    while i < len(text):
-        c = text[i]
-        if quote:
-            cur += c
-            if c == "\\" and i + 1 < len(text):
-                cur += text[i + 1]
-                i += 1
-            elif c == quote:
-                quote = None
-        elif c in "\"'`":
-            quote = c
-            cur += c
-        elif c in "([{":
-            depth += 1
-            cur += c
-        elif c in ")]}":
-            depth -= 1
-            cur += c
-        elif c == "," and depth == 0:
-            items.append(cur.strip())
-            cur = ""
-        else:
-            cur += c
-        i += 1
-    if cur.strip():
-        items.append(cur.strip())
-    return items
-
-
-def list_body_at(data, pos):
-    """The body of the array literal starting at data[pos] == '['."""
-    _, full = scan_expr(data, pos + 1, commas=False)
-    return full.decode("utf-8", "replace")
-
-
-def resolve_name(data, name, near, expect=(), seen=None):
-    """Values of the list defined as `name=[...]`. Minified names repeat across modules:
-    of several definitions, the one sharing most values with `expect` (what this project
-    lists), then the closest to `near`. Returns (values, dynamic), where dynamic means
-    some values are computed at runtime."""
-    seen = set() if seen is None else seen
-    if name in seen:
-        return [], True
-    seen.add(name)
-    needle = name.encode() + b"=["
-    best, best_rank = None, None
-    for p in finds(data, needle):
-        if re.match(rb"[\w$.]", data[p - 1:p]):
-            continue
-        vals = parse_list(data, list_body_at(data, p + len(needle) - 1), p, expect, set(seen))
-        rank = (-len(set(vals[0]) & set(expect)), abs(p - near))
-        if best_rank is None or rank < best_rank:
-            best, best_rank = vals, rank
-    return best if best is not None else ([], True)
-
-
-def parse_list(data, body, near, expect=(), seen=None):
-    values, dynamic = [], False
-    for item in split_items(body):
-        if len(item) >= 2 and item[0] == item[-1] and item[0] in "\"'":
-            values.append(item[1:-1])
-        elif re.fullmatch(r"\.\.\.[A-Za-z_$][\w$]*", item):
-            v, d = resolve_name(data, item[3:], near, expect, seen)
-            values += v
-            dynamic = dynamic or d
-        elif item:
-            dynamic = True
-    return values, dynamic
-
-
-def parse_values(data, ref, near, expect=()):
-    """Values of an enum argument or `options:` value: `[...]` or a list name."""
-    ref = ref.strip()
-    if ref.startswith("["):
-        return parse_list(data, ref[1:-1], near, expect)
-    if re.fullmatch(r"[A-Za-z_$][\w$]*", ref):
-        return resolve_name(data, ref, near, expect)
-    return [], True
-
-
-def schema_type(data, base, near, letters, expect=()):
-    """{"kind": enum|string|bool|number|other, "values": [...], "dynamic": bool}"""
-    enum = re.escape(letters["enum"])
-    calls = list(re.finditer(rb"(?<![\w$.])" + enum + rb"\(", base))
-    if calls:
-        values, dynamic = [], False
-        for c in calls:
-            _, arg = scan_expr(base, c.end())
-            v, d = parse_values(data, arg.decode("utf-8", "replace"), near, expect)
-            values += [x for x in v if x not in values]
-            dynamic = dynamic or d
-        return {"kind": "enum", "values": values, "dynamic": dynamic}
-    h = head(base)
-    for kind in ("string", "bool", "number"):
-        if h == letters[kind]:
-            return {"kind": kind, "values": [], "dynamic": False}
-    return {"kind": "other", "values": [], "dynamic": False, "expr": base[:80].decode("utf-8", "replace")}
-
-
-def panel_items(data, expect=None):
-    """{id: {"label", "type", "values", "dynamic"}} for the /config panel's items."""
-    start = data.find(PANEL_START)
-    if start < 0:
-        raise SchemaError("The /config panel was not found (no `{id:\"autoCompact\",label:\"Auto-compact\"`).")
-    open_at = data.rfind(b"[", 0, start)
-    _, full = scan_expr(data, open_at + 1, limit=400000, commas=False)
-    region_at = max(0, open_at - PANEL_LOOKBEHIND)
-    region = data[region_at:open_at + 1 + len(full)]
-    items = {}
-    item_re = re.compile(rb'\{id:"([^"]+)",(?:\w+:[^,{}()]*,){0,4}label:')
-    found = list(item_re.finditer(region))
-    for n, m in enumerate(found):
-        iid = m.group(1).decode()
-        if iid in items:
-            continue
-        end = found[n + 1].start() if n + 1 < len(found) else len(region)
-        text = region[m.start():min(end, m.start() + 3000)]
-        label = re.match(rb'\{id:"[^"]+",(?:\w+:[^,{}()]*,){0,4}label:(?:\w+\()?"([^"]*)"', text)
-        typ = re.search(rb'type:"(\w+)"', text)
-        opts = re.search(rb"options:(\[[^\]]*\]|" + IDENT + rb"(?:\.\w+)*\([^)]*\)|" + IDENT + rb")", text)
-        values, dynamic = [], False
-        if opts and (expect or {}).get(iid):  # only the lists of the items this project edits
-            values, dynamic = parse_values(data, opts.group(1).decode("utf-8", "replace"), region_at + m.start(),
-                                           expect[iid])
-        items[iid] = {"label": label.group(1).decode() if label else "", "type": typ.group(1).decode() if typ else "",
-                      "values": values, "dynamic": dynamic, "has_options": bool(opts)}
-    return items
+def option_values(fd):
+    return [o[0] if isinstance(o, (list, tuple)) else o for o in fd.get("options") or []]
 
 
 def expected_kind(fd):
@@ -362,156 +152,114 @@ def expected_kind(fd):
         return "string" if isinstance(fd.get("options"), str) else "enum"
     if fd["type"] == "bool":
         return "string" if "off_value" in fd else "bool"
-    return {"text": "string", "number": "number"}.get(fd["type"], fd["type"])
-
-
-def option_values(fd):
-    return [o[0] if isinstance(o, (list, tuple)) else o for o in fd.get("options") or []]
+    return {"text": "string"}.get(fd["type"], fd["type"])
 
 
 def fmt(values):
     return ", ".join(f"`{v}`" for v in values)
 
 
-def compare_values(fd, values, dynamic):
-    """Problems between a select field's options and the values Claude Code accepts."""
-    out, ours = [], option_values(fd)
-    added = [v for v in values if v not in ours and v not in LEFT_OUT.get(fd["key"], ())]
-    removed = [v for v in ours if v not in values]
-    if added:
-        out.append(f"new values {fmt(added)}")
-    if removed and not dynamic:
-        out.append(f"values no longer listed {fmt(removed)}")
-    elif removed:
-        out.append(f"values not found {fmt(removed)} (part of the list is computed at runtime: check by hand)")
+def check_field(fd, docs):
+    """What differs between a field and its entry in the reference."""
+    key, entry = fd["key"], docs.get(fd["key"])
+    if not entry and "." in key:  # described inside its object's entry, as voice.mode in voice
+        parent, leaf = key.rsplit(".", 1)
+        if parent in docs:
+            text = docs[parent]["text"]
+            lost = [v for v in option_values(fd) if f'`"{v}"`' not in text]
+            return ([] if f"`{leaf}`" in text else [f"no longer described in `{parent}`"]) + (
+                [f"values no longer listed {fmt(lost)}"] if lost else [])
+    if not entry:
+        return [] if key in UNDOCUMENTED else ["missing from the settings reference (removed or renamed)"]
+    if fd.get("deprecated"):  # kept only so it can be removed: it still exists
+        return []
+    out = []
+    in_global, ours_global = entry["scope"] == "Global config", fd.get("file") == "global"
+    if in_global != ours_global and key not in WRITTEN_IN_GLOBAL:
+        out.append("moved: it is now in " + (".claude.json" if in_global else "settings.json"))
+    want = expected_kind(fd)
+    if entry["kind"] != want:
+        out.append(f"type changed: the reference says {entry['kind']}, the field expects {want}")
+    elif want == "enum":
+        ours = option_values(fd)
+        added = [v for v in entry["values"] if v not in ours and v not in LEFT_OUT.get(key, ())]
+        removed = [v for v in ours if v not in entry["values"]]
+        out += [f"new values {fmt(added)}"] if added else []
+        out += [f"values no longer listed {fmt(removed)}"] if removed else []
     return out
 
 
-def check(data, fields):
-    """(version, {key: [problems]}, [ok keys], panel notes) for a binary's bytes."""
-    letters = learn_letters(data)
-    key_to_id = {v: k for k, v in CONFIG_IDS.items() if v}
-    by_key = {fd["key"]: fd for fd in fields}
-    panel = panel_items(data, {i: option_values(by_key[k]) for k, i in key_to_id.items() if k in by_key})
-    problems, ok = {}, []
-    for fd in fields:
-        key, issues = fd["key"], []
-        if fd.get("deprecated"):  # kept only so it can be removed: just check it still exists
-            if not schema_expr(data, key):
-                issues.append("missing from the schema: the field can go")
-        elif fd.get("file") == "global":
-            iid = key_to_id.get(key)
-            item = panel.get(iid) if iid else None
-            if not iid:
-                issues.append("no /config item id is mapped to this key in CONFIG_IDS")
-            elif not item:
-                issues.append(f"/config item `{iid}` not found")
-            else:
-                want = "boolean" if fd["type"] == "bool" else "enum"
-                got = "enum" if item["type"] in ("enum", "managedEnum") else item["type"]
-                if got != want:
-                    issues.append(f"type changed: /config item `{iid}` is now `{item['type']}`")
-                elif want == "enum":
-                    if not item["has_options"]:
-                        issues.append(f"/config item `{iid}` has no options list")
-                    else:
-                        issues += compare_values(fd, item["values"], item["dynamic"])
-        else:
-            found = schema_expr(data, key)
-            if not found:
-                issues.append("missing from the schema (removed or renamed)")
-            else:
-                st = schema_type(data, found[0], found[2], letters, option_values(fd))
-                want = expected_kind(fd)
-                if st["kind"] != want:
-                    shown = st["kind"] if st["kind"] != "other" else f"`{st['expr']}`"
-                    issues.append(f"type changed: the schema says {shown}, the field expects {want}")
-                elif want == "enum":
-                    issues += compare_values(fd, st["values"], st["dynamic"])
+def check(pages):
+    """[(section title, [lines])] of everything that differs, and how many fields match."""
+    from cc_profiles.hooks import HOOK_EVENTS
+    from cc_profiles.settings import SETTING_FIELDS
+    from cc_profiles.slashcommands import BUILTIN_COMMANDS, BUILTIN_SKILLS
+    docs = parse_settings(pages["settings-reference.md"])
+    fields, ok = [], 0
+    for fd in SETTING_FIELDS:
+        issues = check_field(fd, docs)
+        ok += not issues
         if issues:
-            problems[key] = issues
-        else:
-            ok.append(key)
-    new_items = [(i, panel[i]["label"]) for i in panel if i not in CONFIG_IDS]
-    gone_items = [i for i in CONFIG_IDS if i not in panel]
-    return problems, ok, new_items, gone_items
+            fields.append(f"- `{fd['key']}` ({fd['label']}): " + "; ".join(issues))
+    known = {fd["key"] for fd in SETTING_FIELDS} | CONFIG_LEFT_OUT
+    panel = [f"- New setting `{k}`: add it to `SETTING_FIELDS`, or to `CONFIG_LEFT_OUT`"
+             for k, e in docs.items() if e["config"] and k not in known]
+
+    table = parse_commands(pages["commands.md"])
+    ours = {n: h for _, items in BUILTIN_COMMANDS for n, h, *_ in items}
+    ours.update({n: h for n, h, _ in BUILTIN_SKILLS})
+    aliases = {a for _, items in BUILTIN_COMMANDS for *_, al in items for a in al}
+    left_out = COMMANDS_LEFT_OUT | SKILLS_LEFT_OUT
+    cmds = []
+    for n, c in table.items():
+        if n in ours and c["removed"]:
+            cmds.append(f"- `/{n}` was removed: take it out")
+        elif n in ours and c["hint"] != ours[n] and n not in HINT_SHORTENED:
+            cmds.append(f"- `/{n}` now takes `{c['hint'] or 'nothing'}` (here `{ours[n] or 'nothing'}`)")
+        elif n not in ours and not c["removed"] and n not in left_out | aliases:
+            cmds.append(f"- New {'skill' if c['skill'] else 'command'} `/{n}`: add it to "
+                        + ("`BUILTIN_SKILLS`, or to `SKILLS_LEFT_OUT`" if c["skill"]
+                           else "`BUILTIN_COMMANDS`, or to `COMMANDS_LEFT_OUT`"))
+    cmds += [f"- `/{n}` is not in the commands page any more: take it out" for n in ours if n not in table]
+
+    events, mine = parse_events(pages["hooks.md"]), [e for e, _ in HOOK_EVENTS]
+    hooks = [f"- New event `{e}`: add it to `HOOK_EVENTS`" for e in events if e not in mine]
+    hooks += [f"- Event `{e}` is gone" for e in mine if e not in events]
+    sections = [("Fields", fields), ("/config panel", panel), ("Slash commands and bundled skills", cmds), ("Hooks", hooks)]
+    return [(t, lines) for t, lines in sections if lines], ok, len(SETTING_FIELDS)
 
 
-def check_builtin(data):
-    """(new commands, gone commands, new skills, gone skills) of the binary, compared with
-    BUILTIN_COMMANDS and BUILTIN_SKILLS (shown when the installed binary cannot be read, and
-    sorting what it has into groups); BUILTIN_LEFT_OUT and SKILLS_LEFT_OUT are left out on purpose."""
-    from cc_profiles.claudebinary import parse
-    from cc_profiles.slashcommands import BUILTIN_COMMANDS, BUILTIN_LEFT_OUT, BUILTIN_SKILLS, SKILLS_LEFT_OUT
-    cmds = {n for _, items in BUILTIN_COMMANDS for n, *_ in items}
-    skills = {n for n, *_ in BUILTIN_SKILLS}
-    info = parse(data, [(n, d) for n, _, d in BUILTIN_SKILLS])
-    found = set(info["commands"]) | set(info["skills"])
-    user_skills = {n for n, s in info["skills"].items() if s["user"] and not s["hidden"]}
-    return (sorted(set(info["commands"]) - cmds - BUILTIN_LEFT_OUT), sorted(cmds - found),
-            sorted(user_skills - skills - cmds - SKILLS_LEFT_OUT), sorted(skills - found - set(info["present"])))
-
-
-def report(path, version, schema_version, fields, problems, ok, new_items, gone_items, cmds=((), (), (), ())):
-    new_cmds, gone_cmds, new_skills, gone_skills = cmds
-    labels = {fd["key"]: fd["label"] for fd in fields}
-    lines = ["# Claude Code settings schema check", "",
-             f"Claude Code **{version or 'unknown version'}** (`{path}`), compared with `SETTING_FIELDS` "
-             f"(last checked against {schema_version}).", ""]
-    differs = bool(problems or new_items or gone_items or any(cmds))
-    if not differs:
-        lines += ["No differences: every field and every /config item matches.", ""]
-    if problems:
-        lines += ["## Fields", ""]
-        lines += [f"- `{k}` ({labels[k]}): " + "; ".join(v) for k, v in problems.items()]
-        lines.append("")
-    if new_items or gone_items:
-        lines += ["## /config panel", ""]
-        lines += [f"- New item `{i}` ({label}): map it in `CONFIG_IDS` (to a key, or to None to leave it out)"
-                  for i, label in new_items]
-        lines += [f"- Item `{i}` is gone" + (f" (it edits `{CONFIG_IDS[i]}`)" if CONFIG_IDS[i] else "")
-                  for i in gone_items]
-        lines.append("")
-    if any(cmds):
-        lines += ["## Slash commands and bundled skills", ""]
-        lines += [f"- New command `/{n}`: add it to `BUILTIN_COMMANDS` in `slashcommands.py`, or to `BUILTIN_LEFT_OUT`"
-                  for n in new_cmds]
-        lines += [f"- Command `/{n}` is gone: remove it from `BUILTIN_COMMANDS`" for n in gone_cmds]
-        lines += [f"- New skill `/{n}`: add it to `BUILTIN_SKILLS` in `slashcommands.py`, or to `SKILLS_LEFT_OUT`"
-                  for n in new_skills]
-        lines += [f"- Skill `/{n}` is gone: remove it from `BUILTIN_SKILLS`" for n in gone_skills]
-        lines.append("")
-    lines += [f"Unchanged: {len(ok)} of {len(fields)} fields.", ""]
-    if differs:
-        lines += ["Next: follow `.claude/skills/check-settings-schema/SKILL.md` to update `SETTING_FIELDS` "
-                  "and `SCHEMA_VERSION`.", ""]
-    return "\n".join(lines), differs
+def report(version, checked, sections, ok, total):
+    lines = ["# Claude Code settings check", "",
+             f"The documentation of Claude Code **{version or 'unknown version'}**, compared with what cc-profiles knows "
+             f"(last checked against {checked}).", ""]
+    if not sections:
+        lines += ["No differences: settings, commands and hook events all match.", ""]
+    for title, items in sections:
+        lines += [f"## {title}", "", *items, ""]
+    lines += [f"Unchanged: {ok} of {total} fields.", ""]
+    if sections:
+        lines += ["Next: follow `.claude/skills/check-settings-schema/SKILL.md`.", ""]
+    return "\n".join(lines)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Check SETTING_FIELDS against a Claude Code binary.")
-    ap.add_argument("binary", nargs="?", help="path to the Claude Code binary (default: claude on PATH)")
+    ap = argparse.ArgumentParser(description="Check cc-profiles' settings, commands and hook events against Claude Code's docs.")
+    ap.add_argument("--docs", metavar="FOLDER", help="read the pages from this folder instead of downloading them")
     ap.add_argument("--output", help="also write the report to this file")
     args = ap.parse_args(argv)
-    from cc_profiles.settings import SCHEMA_VERSION, SETTING_FIELDS
-    path = os.path.realpath(args.binary) if args.binary else find_claude()
-    if not path or not os.path.isfile(path):
-        print(f"Claude Code binary not found: {args.binary or 'no claude on PATH'}. Pass its path.", file=sys.stderr)
-        return 2
-    with open(path, "rb") as f:
-        data = f.read()
+    from cc_profiles.settings import SCHEMA_VERSION
     try:
-        problems, ok, new_items, gone_items = check(data, SETTING_FIELDS)
-        cmds = check_builtin(data)
+        pages = load(args.docs)
+        sections, ok, total = check(pages)
+        text, code = report(parse_version(pages["CHANGELOG.md"]), SCHEMA_VERSION, sections, ok, total), 1 if sections else 0
     except SchemaError as e:
-        print(f"{e} The binary's layout changed: update scripts/check_settings_schema.py.", file=sys.stderr)
-        return 2
-    text, differs = report(path, find_version(data), SCHEMA_VERSION, SETTING_FIELDS, problems, ok, new_items, gone_items, cmds)
-    print(text)
+        text, code = f"{e} Nothing was compared: check the page, then scripts/check_settings_schema.py.\n", 2
+    print(text, file=sys.stderr if code == 2 else sys.stdout)
     if args.output:
-        with open(args.output, "w") as f:
+        with open(args.output, "w", encoding="utf-8") as f:
             f.write(text)
-    return 1 if differs else 0
+    return code
 
 
 if __name__ == "__main__":

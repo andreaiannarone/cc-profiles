@@ -11,7 +11,6 @@ from .sharing import primary, share_state
 from .settings import no_targets, plan_message
 from .agents import entry_value, split_agent, unquote
 from .info import claude_binary, claude_version
-from .claudebinary import read_installed
 
 # ---------------------------------------------------------------------------
 # Custom slash commands
@@ -26,48 +25,48 @@ FRONT_KEYS = ("description", "argument-hint", "allowed-tools", "model", "disable
 NEW_COMMAND = "---\ndescription: \nargument-hint: \n---\n\n$ARGUMENTS\n"
 
 
-# Claude Code's own commands, shown read-only. From the command definitions inside the Claude
-# Code binary (BUILTIN_COMMANDS_VERSION), with their descriptions as written there; the few
-# whose description depends on the setup carry a plain one. Internal ones, and those for one
-# kind of setup only (Bedrock, Vertex, cloud sessions…), are left out: scripts/check_settings_schema.py
-# knows them (BUILTIN_LEFT_OUT) and reports only the commands a new version adds or removes.
+# Claude Code's own commands, shown read-only, from its documentation (code.claude.com/docs/en/commands)
+# as of BUILTIN_COMMANDS_VERSION. Removed ones, and those for one kind of account or setup only
+# (Bedrock, Enterprise, cloud sessions…), are left out: scripts/check_settings_schema.py knows them
+# (COMMANDS_LEFT_OUT) and reports every week what a new version adds, changes or removes.
 # (name, argument hint, description, aliases)
-BUILTIN_COMMANDS_VERSION = "2.1.326"
+BUILTIN_COMMANDS_VERSION = "2.1.358"
 BUILTIN_COMMANDS = [
     ("Conversation", [
         ("clear", "[name]", "Start a new session with empty context; previous session stays on disk (resumable with /resume)", ["reset", "new"]),
-        ("compact", "<optional custom summarization instructions>", "Free up context by summarizing the conversation so far", []),
-        ("resume", "", "Resume a previous session", ["continue"]),
+        ("compact", "[instructions]", "Free up context by summarizing the conversation so far", []),
+        ("resume", "[session]", "Resume a previous session", ["continue"]),
         ("rename", "[name]", "Rename the current conversation", ["name"]),
         ("branch", "[name]", "Create a branch of the current conversation at this point", []),
         ("rewind", "", "Restore earlier code, conversation, or both", ["checkpoint", "undo"]),
         ("export", "[filename]", "Export this session to a file or clipboard", []),
-        ("copy", "", "Copy the last response to clipboard (/copy 2 for the one before)", []),
+        ("copy", "[N]", "Copy the last response to clipboard (/copy 2 for the one before)", []),
         ("btw", "[question]", "Ask a side question without interrupting Claude", []),
         ("recap", "", "Generate a one-line session recap now", []),
-        ("goal", "[<condition> | clear]", "Set a goal Claude checks before stopping", []),
-        ("plan", "[open|<description>]", "Turn on plan mode or view the plan", []),
+        ("goal", "[condition|clear]", "Set a goal Claude checks before stopping", []),
+        ("plan", "[open|description]", "Turn on plan mode or view the plan", []),
         ("diff", "", "View uncommitted changes and per-turn diffs", []),
         ("add-dir", "<path>", "Add a working directory", []),
         ("background", "[prompt]", "Send this session to the background and free the terminal", ["bg"]),
-        ("fork", "<directive>", "Start a background agent with the full conversation", []),
+        ("fork", "[prompt]", "Start a background agent with the full conversation", []),
+        ("deep-research", "<question>", "Research a question on the web and write a report with its sources", []),
         ("subtask", "<task>", "Send a subagent off with your full context; its result comes back here", []),
         ("tasks", "", "View and manage everything running in the background", ["bashes"]),
         ("restart", "", "Restart Claude Code and keep this session", ["update"]),
         ("exit", "", "Exit the CLI", ["quit"]),
     ]),
     ("Model and context", [
-        ("model", "<model>", "Set the AI model for Claude Code", []),
-        ("effort", "", "Set the model's effort level", []),
+        ("model", "[model]", "Set the AI model for Claude Code", []),
+        ("effort", "[level|auto|status|ultracode [on|off]]", "Set the model's effort level", []),
         ("fast", "[on|off]", "Toggle fast mode", []),
-        ("advisor", "", "Let Claude consult a stronger model at key moments", []),
+        ("advisor", "[model|off]", "Let Claude consult a second model at key moments (deprecated: turns off in January 2027)", []),
         ("context", "[all]", "Show what fills the context", []),
         ("autocompact", "[auto|<tokens>]", "Set how full the context gets before auto-summarizing", []),
         ("output-style", "[style]", "List output styles or switch to one", []),
-        ("focus", "[on|off]", "Toggle focus view: just your prompt, summary, and response", []),
+        ("focus", "", "Toggle focus view: just your prompt, summary, and response", []),
     ]),
     ("Settings", [
-        ("config", "[key=value]", "Open settings", ["settings"]),
+        ("config", "[key=value ...]", "Open settings", ["settings"]),
         ("permissions", "", "Manage allow and deny tool permission rules", ["allowed-tools"]),
         ("hooks", "", "View hook configurations for tool events", []),
         ("keybindings", "", "Open your keyboard shortcuts file", []),
@@ -75,7 +74,7 @@ BUILTIN_COMMANDS = [
         ("memory", "", "Edit CLAUDE.md files and memory settings", []),
         ("init", "", "Initialize a new CLAUDE.md file with codebase documentation", []),
         ("theme", "", "Change the theme", []),
-        ("tui", "[default|fullscreen]", "Set the terminal UI renderer (default | fullscreen)", []),
+        ("tui", "[classic|fullscreen]", "Set the terminal UI renderer", []),
         ("terminal-setup", "", "Check the terminal's setup for Shift+Enter newlines", []),
         ("scroll-speed", "", "Adjust mouse wheel scroll speed", []),
         ("voice", "[hold|tap|off]", "Toggle voice mode", []),
@@ -83,14 +82,13 @@ BUILTIN_COMMANDS = [
         ("sandbox", "", "Turn the sandbox for Bash commands on or off, and see its state", []),
     ]),
     ("Extensions", [
-        ("mcp", "[reconnect|enable|disable [<server>|all]]", "Manage MCP servers", []),
-        ("plugin", "", "Manage Claude Code plugins", ["plugins", "marketplace"]),
+        ("mcp", "[(reconnect|enable|disable) (<server>|all)]", "Manage MCP servers", []),
+        ("plugin", "[subcommand]", "Manage Claude Code plugins", ["plugins", "marketplace"]),
         ("reload-plugins", "[--force]", "Activate pending plugin changes in the current session", []),
         ("skills", "", "List available skills", []),
         ("reload-skills", "", "Pick up skills added or changed on disk during this session", []),
         ("skill-doctor", "", "Show which loaded skills are unused and costing context", []),
-        ("loops", "", "List, create, and delete loops", []),
-        ("ide", "[open]", "Manage IDE integrations and show status", []),
+        ("ide", "", "Manage IDE integrations and show status", []),
         ("chrome", "", "Open Claude in Chrome settings", []),
         ("install-github-app", "", "Set up Claude GitHub Actions for a repository", []),
     ]),
@@ -101,52 +99,38 @@ BUILTIN_COMMANDS = [
         ("logout", "", "Sign out from your Anthropic account", []),
         ("upgrade", "", "Upgrade your plan for higher rate limits and more Opus", []),
         ("insights", "", "Generate a report analyzing your Claude Code sessions", []),
-        ("doctor", "[prompt-audit [<path>]]", "Health-check your setup and fix issues: installation, unused extensions, duplicated or bloated memory files, slow hooks, updates, permissions", ["checkup"]),
-        ("help", "[command]", "Show help and available commands", []),
+        ("doctor", "[prompt-audit [path]]", "Health-check your setup and fix issues: installation, unused extensions, duplicated or bloated memory files, slow hooks, updates, permissions", ["checkup"]),
+        ("help", "", "Show help and available commands", []),
         ("powerup", "", "Learn Claude Code features in short lessons", []),
-        ("release-notes", "", "View release notes", []),
-        ("version", "", "Show this session's version (autoupdate may have a newer one)", []),
+        ("changelog", "", "Browse and search the release notes of each version", ["release-notes"]),
+        ("notifications", "", "List this session's notifications, such as an expiring login", []),
         ("feedback", "[report]", "Send feedback to Anthropic or report a bug", []),
         ("bug", "[report]", "Report a bug or share your session", ["share"]),
     ]),
 ]
-# The skills that come with Claude Code and can be typed as a command, with their menu text
-# from the binary (BUILTIN_COMMANDS_VERSION). Others are internal or only for some accounts.
+# The skills that come with Claude Code and can be typed as a command, from the same
+# page. Others are only for some accounts (SKILLS_LEFT_OUT in the script).
 BUILTIN_SKILLS = [
     ("batch", "<instruction>", "Plan a large change; background agents each open a PR"),
-    ("claude-api", "", "Build and debug apps that use the Claude API"),
-    ("claude-in-chrome", "", "Let Claude browse and interact with pages in your Chrome"),
-    ("code-review", "", "Review the current diff or a PR for bugs and cleanups"),
-    ("debug", "[issue description]", "Turn on debug logging and investigate problems"),
+    ("claude-api", "[task]", "Build and debug apps that use the Claude API"),
+    ("claude-in-chrome", "[task]", "Let Claude browse and interact with pages in your Chrome"),
+    ("code-review", "[level] [--fix] [--comment] [pr#|branch|path]", "Review the current diff or a PR for bugs and cleanups"),
+    ("debug", "[description]", "Turn on debug logging and investigate problems"),
     ("fewer-permission-prompts", "", "Pre-approve safe read-only commands based on your usage"),
     ("loop", "[interval] [prompt]", "Repeat a prompt or command on an interval (e.g. /loop 5m /foo)"),
+    ("motion", "[brief]", "Make an animation from your brief (desktop app and cloud sessions)"),
+    ("plugin-authoring", "", "Load the reference for writing a mod"),
     ("run", "", "Launch this project\u2019s app to see your change working"),
     ("run-skill-generator", "", "Create a skill that knows how to run this project\u2019s app"),
-    ("schedule", "", "Create and manage routines: cloud agents on a schedule"),
+    ("schedule", "[description]", "Create and manage routines: cloud agents on a schedule"),
     ("security-review", "", "Complete a security review of the pending changes on the current branch"),
-    ("simplify", "[<target>]", "Clean up the changed code without changing behavior"),
-    ("update-config", "", "Change settings: hooks, permissions, environment variables"),
+    ("ship", "[level] [pr] [+bot]", "Commit, push and open a pull request, review it and watch it until it is merged"),
+    ("simplify", "[target]", "Clean up the changed code without changing behavior"),
+    ("slides", "[brief]", "Make a presentation from your brief"),
+    ("steward", "[pr] [+bot]", "Watch your open pull request and push fixes for reviews and failing checks"),
+    ("update-config", "[request]", "Change settings: hooks, permissions, environment variables"),
+    ("whiteboard", "[brief]", "Make a whiteboard from your brief"),
 ]
-
-
-# Claude Code's own commands and skills known and deliberately not shown: internal, for one
-# kind of setup or account (Bedrock, Vertex, cloud sessions, Slack, Design…), or removed.
-# Read from the binary, any other new one is shown under NEW_GROUP; scripts/check_settings_schema.py
-# reports it, to sort it into BUILTIN_COMMANDS / BUILTIN_SKILLS or here.
-BUILTIN_LEFT_OUT = {
-    "agents", "artifacts", "auto-mode-setup", "autofix-pr", "brief", "cd", "cloud-plugins", "color", "daemon",
-    "design-consent", "design-login", "design-revoke", "desktop", "extra-usage", "heapdump", "import", "install",
-    "install-slack-app", "list-agents", "mobile", "passes", "pause-memory", "pro-trial-expired", "project", "radio",
-    "rate-limit-options", "remote-control", "remote-env", "schedule", "session", "setup-bedrock", "setup-vertex",
-    "stickers", "stop", "team-onboarding", "teleport", "ultraplan", "ultrareview", "usage-credits", "use-case",
-    "web-setup", "wellbeing", "workflow-launch-exec", "workflows",
-}
-SKILLS_LEFT_OUT = {
-    "artifact-capabilities", "artifact-design", "artifact-diagramming", "commit", "cowork-plugin", "dataviz", "design",
-    "design-sync", "explain-usage", "keybindings-help", "pr", "send-to-project", "setup-claude", "verify",
-    "workflow-authoring",
-}
-NEW_GROUP = "New in your version"
 
 
 def skill_entry(folder, slash_name, source):
@@ -204,37 +188,10 @@ def installed_claude():
 
 
 def builtin():
-    """(commands, skills, version, source): Claude Code's own commands and bundled skills, read
-    from the installed binary (source "installed"), or this list when it cannot be read ("list").
-    From the binary: what this list knows and the binary still has, with the binary's texts
-    where they are plain strings; what is new (and not left out on purpose) under NEW_GROUP."""
-    info = read_installed([(n, d) for n, _, d in BUILTIN_SKILLS])
-    def cmd(n, hint, desc, aliases, group):
-        return {"name": n, "slash": "/" + n, "hint": hint, "description": desc, "aliases": ["/" + a for a in aliases],
-                "group": group}
-
-    def skill(n, hint, desc):
-        return {"slash": "/" + n, "hint": hint, "description": desc, "source": "builtin"}
-    if not info:
-        return ([cmd(n, h, d, a, g) for g, items in BUILTIN_COMMANDS for n, h, d, a in items],
-                [skill(*s) for s in BUILTIN_SKILLS], BUILTIN_COMMANDS_VERSION, "list")
-    found = dict(info["skills"], **info["commands"])
-    known_cmds = {n for _, items in BUILTIN_COMMANDS for n, *_ in items}
-    known_skills = {n for n, *_ in BUILTIN_SKILLS}
-    cmds = [cmd(n, found[n]["hint"] or "", found[n]["description"] or d, found[n]["aliases"] or a, g)
-            for g, items in BUILTIN_COMMANDS for n, h, d, a in items if n in found]
-    cmds += [cmd(n, c["hint"] or "", c["description"] or "", c["aliases"], NEW_GROUP)
-             for n, c in sorted(info["commands"].items())
-             if n not in known_cmds and n not in BUILTIN_LEFT_OUT and not c["hidden"]]
-    skills = []
-    for n, h, d in BUILTIN_SKILLS:
-        if n in info["skills"]:
-            skills.append(skill(n, info["skills"][n]["hint"] or "", info["skills"][n]["description"] or d))
-        elif n in info["present"]:
-            skills.append(skill(n, h, d))
-    skills += [skill(n, c["hint"] or "", c["description"] or "") for n, c in sorted(info["skills"].items())
-               if n not in known_skills | known_cmds | SKILLS_LEFT_OUT and c["user"] and not c["hidden"]]
-    return cmds, skills, info["version"] or installed_claude(), "installed"
+    """(commands, skills): Claude Code's own commands and bundled skills, as the page shows them."""
+    return ([{"name": n, "slash": "/" + n, "hint": h, "description": d, "aliases": ["/" + a for a in al], "group": g}
+             for g, items in BUILTIN_COMMANDS for n, h, d, al in items],
+            [{"slash": "/" + n, "hint": h, "description": d, "source": "builtin"} for n, h, d in BUILTIN_SKILLS])
 
 
 def commands_dir(prof):
@@ -333,7 +290,7 @@ def plugin_commands(prof):
 
 def list_commands(pid):
     prof = profile(pid)
-    cmds, skills, version, source = builtin()
+    cmds, skills = builtin()
     items = []
     for n in command_names(prof):
         path = command_path(prof, n)
@@ -343,7 +300,7 @@ def list_commands(pid):
             continue
     return {"commands": items, "dir": pretty(commands_dir(prof)), "shared": commands_note(prof),
             "plugins": plugin_commands(prof), "template": NEW_COMMAND, "builtin": cmds, "skills": skill_commands(prof) + skills,
-            "builtin_version": version, "builtin_source": source, "installed_version": installed_claude()}
+            "builtin_version": BUILTIN_COMMANDS_VERSION, "installed_version": installed_claude()}
 
 
 def command_read(pid, name):

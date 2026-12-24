@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Commands: the commands and skills built into Claude Code come from its documentation (2.1.358), with the new ones (`/changelog`, `/deep-research`, `/notifications`, `/ship`, `/slides`, `/steward`, `/whiteboard`…) and what each one takes. Claude Code no longer ships readable code, so the list could not be read from the installed version any more and had stopped at 2.1.326.
+- Hooks: the new events `Interrupt` and `PreSkillShellCommand`. Agents: the effort **Extra high**.
+
+### Fixed
+- Settings: nine settings that Claude Code moved from `.claude.json` to `settings.json` (Theme, Editor mode, Verbose output, Auto-compact, Rewind code, Notifications, Terminal progress bar, Show turn duration, Auto-scroll) are read and saved there. cc-profiles showed some of them as default when they were set, and a change saved in `.claude.json` was ignored when `settings.json` had the key too. A value left in `.claude.json` by an older version is still shown.
+- Compare: a setting kept in `.claude.json` showed "undefined" as its file.
+- Usage: Opus 5.6, Sonnet 5.5 and 5.6, Haiku 5.5 and Fable 5.2 have their own list prices. Opus 5.6 counted 25 % too much, cached reads on Sonnet 5.5 twice their price, and Haiku 5.5 as Haiku 3.
+
 ## [0.9.4] - 2026-12-09
 
 ### Changed

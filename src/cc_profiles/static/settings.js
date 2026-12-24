@@ -220,7 +220,7 @@ function bindStatusLine() {
 const fmt = v => v === null || v === undefined ? "default" : v === "" ? "none" : typeof v === "boolean" ? (v ? "on" : "off") : String(v);
 const srcBadge = src => src === "local" ? `<span class="badge b-warn src" title="settings.local.json wins over settings.json">settings.local.json</span>`
   : src === "settings" ? `<span class="badge b-none src">settings.json</span>`
-  : src === "global" ? `<span class="badge b-none src" title="Where /config keeps this setting: the profile's global config">.claude.json</span>` : `<span class="badge b-default src">default</span>`;
+  : src === "global" ? `<span class="badge b-none src" title="The profile's global config. Claude Code moved some of these settings to settings.json: a change is saved there">.claude.json</span>` : `<span class="badge b-default src">default</span>`;
 function selectOptions(f) {
   const opt = o => `<option value="${esc(o.value)}" ${o.value === f.value ? "selected" : ""}>${esc(o.label)}</option>`;
   const groups = [...new Set(f.options.map(o => o.group))];

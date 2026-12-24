@@ -63,9 +63,12 @@ def test_settings_write_where_the_value_lives(home, app_factory):
     assert "advanced editor" in app.post_error(P, {"profile": "default", "key": "hooks", "value": {}})
     app.post(P, {"profile": "default", "key": "timeFormat", "value": "24-hour"})
     # the keys /config keeps in .claude.json are written there, and only those
+    app.post(P, {"profile": "default", "key": "copyOnSelect", "value": False})
     app.post(P, {"profile": "default", "key": "autoCompactEnabled", "value": False})
     app.post(P, {"profile": "work", "key": "permissions.defaultMode", "value": "plan"})
-    assert json.loads(home.path(".claude.json").read_text())["autoCompactEnabled"] is False
+    glob = json.loads(home.path(".claude.json").read_text())
+    assert glob["copyOnSelect"] is False and "autoCompactEnabled" not in glob
+    assert json.loads(home.path(".claude/settings.json").read_text())["autoCompactEnabled"] is False
     assert json.loads(home.path(".claude-work/settings.json").read_text()) == {"permissions": {"defaultMode": "plan"}}
     # voice mode: the keys of the voice object, next to each other
     app.post(P, {"profile": "work", "key": "voice.enabled", "value": True})
@@ -82,11 +85,11 @@ def test_settings_write_where_the_value_lives(home, app_factory):
     assert json.loads(home.path(".claude-work/settings.json").read_text())["enableArtifact"] is False
     app.post(P, {"profile": "work", "key": "enableArtifact", "value": True})
     assert "enableArtifact" not in json.loads(home.path(".claude-work/settings.json").read_text())
-    # theme lives where a file has it: settings.local.json here, .claude.json otherwise
+    # theme lives where a file has it: settings.local.json here, settings.json otherwise
     app.post(P, {"profile": "work", "key": "theme", "value": "dark"})
     assert json.loads(home.path(".claude-work/settings.local.json").read_text()) == {"theme": "dark"}
     app.post(P, {"profile": "default", "key": "theme", "value": "light"})
-    assert json.loads(home.path(".claude.json").read_text())["theme"] == "light"
+    assert json.loads(home.path(".claude/settings.json").read_text())["theme"] == "light"
 
     app.post("/api/settings/permissions", {"profile": "default", "rules": {"deny": ["mcp__gmail", "  "]}})
     perms = json.loads(home.path(".claude/settings.json").read_text())["permissions"]
@@ -95,6 +98,30 @@ def test_settings_write_where_the_value_lives(home, app_factory):
     assert "Invalid JSON" in app.post_error("/api/settings/raw", {"profile": "work", "file": "settings", "content": "{ x"})
     assert "JSON object" in app.post_error("/api/settings/raw", {"profile": "work", "file": "settings", "content": "[]"})
     assert "cannot be changed" in app.post_error("/api/settings/global", {"profile": "default", "key": "userID", "value": True})
+
+    app.restore_all()
+    assert home.snapshot() == before
+
+
+def test_a_setting_that_left_claude_json_is_read_there_and_saved_in_settings(home, app_factory):
+    basic_home(home)
+    cfg = json.loads(home.path(".claude.json").read_text())
+    home.json(".claude.json", dict(cfg, verbose=True, editorMode="vim"))
+    before = home.snapshot()
+    app = app_factory()
+    P = "/api/settings/field"
+    glob, sett = (lambda: json.loads(home.path(".claude.json").read_text())), (lambda: json.loads(home.path(".claude/settings.json").read_text()))
+    field = lambda k: next(f for f in app.get("/api/settings?profile=default")["fields"] if f["key"] == k)
+
+    assert (field("verbose")["value"], field("verbose")["source"]) == (True, "global")
+    app.post(P, {"profile": "default", "key": "verbose", "value": False})  # settings.json wins over the old value
+    assert sett()["verbose"] is False and glob()["verbose"] is True
+    assert (field("verbose")["value"], field("verbose")["source"]) == (False, "settings")
+    # back to the default: the old value goes too, or it would count again
+    app.post(P, {"profile": "default", "key": "verbose", "value": None})
+    assert "verbose" not in sett() and "verbose" not in glob() and field("verbose")["source"] is None
+    app.post("/api/settings/fields", {"profile": "default", "values": {"editorMode": None}})
+    assert "editorMode" not in glob()
 
     app.restore_all()
     assert home.snapshot() == before
@@ -113,8 +140,8 @@ def test_several_settings_saved_at_once_in_one_backup(home, app_factory):
     r = app.post(P, {"profile": "default", "values": {"language": "Italiano", "verbose": True, "attribution.commit": False}})
     assert r["message"].startswith("Saved 3 settings")
     assert len(app.get("/api/backups")) == n + 1
-    assert json.loads(home.path(".claude/settings.json").read_text()) == {"model": "opus", "language": "Italiano", "attribution": {"commit": ""}}
-    assert json.loads(home.path(".claude.json").read_text())["verbose"] is True
+    assert json.loads(home.path(".claude/settings.json").read_text()) == {
+        "model": "opus", "language": "Italiano", "verbose": True, "attribution": {"commit": ""}}
     assert "Nothing to save" in app.post_error(P, {"profile": "default", "values": {}})
     restore_newest(app)
     assert home.snapshot() == before
@@ -355,11 +382,17 @@ def test_effective_precedence_local_then_settings_then_global(tmp_path):
     prof = fake_prof(tmp_path, settings={"model": "opus", "theme": "light", "verbose": True},
                      local={"model": "sonnet"}, glob={"theme": "dark", "verbose": False, "editorMode": "vim"})
     assert S.effective(prof, "model") == ("sonnet", "local")
-    # theme is a global key that settings files may also hold: a settings file wins
+    # theme moved from .claude.json to the settings files: a settings file wins over an old value
     assert S.effective(prof, "theme") == ("light", "settings")
     assert S.effective(prof, "editorMode") == ("vim", "global")
-    # verbose lives in .claude.json only: settings.json is not read for it
-    assert S.effective(prof, "verbose") == (False, "global")
+    assert S.effective(prof, "verbose") == (True, "settings")
+    # copyOnSelect lives in .claude.json only: settings.json is not read for it
+    (tmp_path / "two").mkdir()
+    other = fake_prof(tmp_path / "two", settings={"copyOnSelect": True, "respectGitignore": False},
+                      glob={"copyOnSelect": False, "respectGitignore": True})
+    assert S.effective(other, "copyOnSelect") == (False, "global")
+    # respectGitignore: /config writes .claude.json, a settings file wins
+    assert S.effective(other, "respectGitignore") == (False, "settings")
     assert S.effective(prof, "language") == (None, None)
     assert S.effective(prof, "autoCompactEnabled") == (None, None)
     (tmp_path / "prof" / ".claude.json").write_text("[]")  # not an object: as if empty
@@ -507,7 +540,7 @@ def test_settings_page_and_its_error_paths(home, app_factory):
     err = app.post_error(P, {"profile": "default", "key": "spinnerTipsEnabled", "value": False})
     assert err.startswith("settings.json has an error (the file does not contain a JSON object)")
     home.write(".claude.json", "{ not json")
-    assert "not valid JSON" in app.post_error(P, {"profile": "default", "key": "verbose", "value": True})
+    assert "not valid JSON" in app.post_error(P, {"profile": "default", "key": "copyOnSelect", "value": True})
     assert "cannot be read" in app.post_error("/api/settings/global", {"profile": "default", "key": "autoUpdates", "value": True})
     home.json(".claude/settings.json", {"permissions": {"allow": ["Bash(ls)"], "defaultMode": "plan"}})
     home.json(".claude.json", {"oauthAccount": {"emailAddress": "me@example.com"},
