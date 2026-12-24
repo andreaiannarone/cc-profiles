@@ -3,6 +3,25 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.9.5] - 2026-12-24
+
+**Added**
+- Memories: how long `MEMORY.md` is, and a warning when Claude Code does not load all of it (it reads the first 200 lines or 25 KB), with the memories left out. The project list marks it **index too long**, and Health reports it.
+- Memories: **Fix index…** removes the lines of `MEMORY.md` that list files that do not exist and adds the memories it does not list, in one step with its backup.
+- Settings → **Sandbox**: Claude Code's sandbox for shell commands, per profile: on or off, what happens when it blocks a command, the folders to ask about, allow or block, and the domains it can reach. Lists are edited one entry per line, and can be copied to another profile or to all like any other setting.
+- Compare: hooks, slash commands, keyboard shortcuts and the status line of the two profiles, each with a button to copy it to the other one.
+- Messages at the bottom right have a bar along the bottom that fills until they close. It stops while the pointer is on the message.
+
+**Changed**
+- Plugins: mods have their own section, **Mods**, below the plugins.
+- Commands: the commands and skills built into Claude Code come from its documentation (2.1.358), with the new ones (`/changelog`, `/deep-research`, `/notifications`, `/ship`, `/slides`, `/steward`, `/whiteboard`…) and what each one takes. Claude Code no longer ships readable code, so the list could not be read from the installed version any more and had stopped at 2.1.326.
+- Hooks: the new events `Interrupt` and `PreSkillShellCommand`. Agents: the effort **Extra high**. Keyboard shortcuts: the context `PermissionPrompt`.
+
+**Fixed**
+- Settings: nine settings that Claude Code moved from `.claude.json` to `settings.json` (Theme, Editor mode, Verbose output, Auto-compact, Rewind code, Notifications, Terminal progress bar, Show turn duration, Auto-scroll) are read and saved there. cc-profiles showed some of them as default when they were set, and a change saved in `.claude.json` was ignored when `settings.json` had the key too. A value left in `.claude.json` by an older version is still shown.
+- Compare: a setting kept in `.claude.json` showed "undefined" as its file.
+- Usage: Opus 5.6, Sonnet 5.5 and 5.6, Haiku 5.5 and Fable 5.2 have their own list prices. Opus 5.6 counted 25 % too much, cached reads on Sonnet 5.5 twice their price, and Haiku 5.5 as Haiku 3.
+
 ## [0.9.4] - 2026-12-09
 
 **Changed**
@@ -616,6 +635,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.9.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.1...v0.9.2
