@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-25
+
 ### Added
 - **Smart Routing**, in the new Routing tab: each task Claude gives to an agent runs on the cheapest model that fits it, and goes one model up when the agent could not complete it. Three modes (Economy, Balanced, Performance), a model and an effort per difficulty, rules you can add, edit and reorder, excluded models, settings for every profile or for one. Off until you turn it on; the model of the conversation itself never changes, because no hook can change it.
 - Smart Routing analytics, kept only on this computer: tasks, models, escalations and tokens as measured, and the saving as an estimate, with its baseline.
@@ -646,7 +648,8 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
-[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.5...HEAD
+[Unreleased]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.2...v0.9.3
