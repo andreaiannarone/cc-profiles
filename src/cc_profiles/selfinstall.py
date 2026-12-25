@@ -8,6 +8,8 @@ import subprocess
 import sys
 
 from .core import DATA_DIR, Backup, find_tool, load_config, pretty, profiles, tool_env, write_json, CONFIG_FILE
+from .localmodels import forget_local, saved as local_saved
+from .smartrouting import has_traces, remove_routing
 from .command import COMMAND_NAME, is_our_command
 from .linuxapp import uninstall_paths
 from .macapp import APP_PATH, is_our_app
@@ -67,7 +69,7 @@ def remove_traces():
     in one backup (kept in ~/.cc-profiles unless that is removed too). Returns (lines, backup)."""
     plan, lines, backup = uninstall_plan(), [], None
     cfg = load_config()
-    if cfg.get("slash_command") is False and not plan["commands"] and not plan["app"] and not plan["desktop"]:
+    if cfg.get("slash_command") is False and not plan["commands"] and not plan["app"] and not plan["desktop"] and not has_traces() and not local_saved():
         bk = None
     else:
         bk = Backup("uninstall", "Uninstall cc-profiles: the /cc-profiles command" + (" and the Mac app" if plan["app"] else "")
@@ -86,6 +88,9 @@ def remove_traces():
         bk.stash(path)
         lines.append(f"removed {pretty(path)}")
     if bk:
+        if has_traces():
+            lines += remove_routing(bk)
+        lines += forget_local(bk)
         backup = bk.close()
     if plan["shell"]:
         r = remove_shell_line()

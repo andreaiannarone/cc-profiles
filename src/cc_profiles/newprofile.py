@@ -29,6 +29,7 @@ from .sharing import link_shared, primary, share_items
 from .command import command_state, command_wanted, write_command
 from .launchers import command_conflict, launcher_dir_in_path, write_launcher
 from .github import new_profile_folder
+from .smartrouting import sync_routing
 
 # ---------------------------------------------------------------------------
 # New profile
@@ -123,4 +124,5 @@ def op_create_profile(label, pid, base, include_projects, share):
     msg = f"Profile {label} created. Run {command} and log in with /login." + (f" {gh[0].upper()}{gh[1:]}." if gh else "")
     if not launcher_dir_in_path():
         msg += f" Note: {pretty(LAUNCHER_DIR)} is not in your PATH yet."
+    sync_routing(bk)
     return {"message": msg, "backup": bk.close()}

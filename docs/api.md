@@ -62,6 +62,10 @@ The UI talks to the server through a small JSON API. It is an internal API, made
 | `GET /api/sharing/everything/preview` | `profile`, `to` (default: the source profile), `settings` (`1`: settings.json too) | `{profile, source, items: [{item, action, join, backup}], projects: [{name, pretty, action, reason, holder, joins, new}], active}`; `action` is `share`, `already` or `skip`. Changes nothing |
 | `GET /api/sharing/preview` | `profile`, `item`, `shared` (`1` to share, `0` to separate) | `{items: [{action, item, from, to}], source, profile, only_own}`; `action` is `create` (made empty in the source), `stash`, `only-here` (only the own copy has it), `link` or `copy`. Changes nothing |
 | `GET /api/settings/field/all/preview` | `profile`, `key` | `{key, label, value, shown, from, apply: [{id, label, detail}], skip: [{id, label, reason}]}`: which profiles applying the value would change |
+| `GET /api/routing` | `scope` (a profile id, or `*` for the global settings) | `{scope, own, settings, defaults, profiles, models, efforts, levels, thresholds, max_escalations, version, checked_version, support, error}`; `own` is false when the profile follows the global settings, `profiles` has each profile's `enabled`, `mode`, `installed` and `problems` |
+| `GET /api/local` | | `{settings, servers: [{name, url, models, error}], context, command, launcher_ok, on_path, harnesses, folder}`: the local model, and the model servers that answer on this computer |
+| `GET /api/local/check` | `url`, `model`, `context` | `{ok, error, seconds, tools, context, problems}`: asks the model one question; can take minutes |
+| `GET /api/routing/stats` | `profile` (an id or `all`), `days` (`7`, `14`, `30`, `90`) | `{tasks, stopped, escalations, chosen, reports, done, success, measured, tokens, models, savings: {compared, cost, baseline, saved, share}, history, prices_checked}` |
 | `GET /api/statusline` | `profile` | `{value, source, mode: off\|builtin\|custom, parts, separator, colors, limits, script, script_is_other, jq, separators, brackets, parts_available}`; `limits` is `used` or `left`, and the limit pieces of `parts_available` also have a `sample_left` |
 | `GET /api/statusline/preview` | `profile`, `parts` (comma-separated `id:brackets`), `separator`, `colors` (`1` or `0`), `limits` (`used` or `left`) | `{text, script}`: what the built-in script prints on sample data (its own sample conversation, never a file of yours), and the script |
 | `GET /api/statusline/all/preview` | `profile` | `{from, mode, apply, skip}` |
@@ -161,6 +165,13 @@ Issue kinds in `/api/projects`: `orphan` (folder gone), `profile` (content in a 
 | `POST /api/settings/permissions` | `profile`, `rules: {allow, ask, deny}` (lists of strings) |
 | `POST /api/settings/field/all` | `profile`, `key`: the profile's value goes to every other profile, one backup |
 | `POST /api/settings/fields` | `profile`, `values` (`{key: value}`): several fields at once, all checked first, one backup |
+| `POST /api/local/save` | `url` (on this computer), `model`, `context`, `command` (empty for none), `harness` (`claude`, `codex` or `qwen`: what runs the tasks) |
+| `POST /api/local/remove` | nothing: forgets the settings and removes the command |
+| `POST /api/routing/save` | `scope` (a profile id or `*`), `settings` (all of them, as `GET /api/routing` returns them): hooks and agents of the profiles follow, one backup |
+| `POST /api/routing/inherit` | `scope` (a profile id), `inherit` (`true`: follow the global settings, `false`: a copy of its own) |
+| `POST /api/routing/reset` | `scope`: back to the defaults, on or off stays |
+| `POST /api/routing/clear` | `scope` (a profile id or `all`): the history goes to a backup |
+| `POST /api/routing/try` | `settings`, `task`, optional `prompt` and `agent`: the decision; writes nothing |
 | `POST /api/statusline` | `profile`, `mode` (`off`, `builtin`, `custom`), `parts`, `separator`, `colors`, `limits` (`used`, the default, or `left`), `command`, `padding`, `refreshInterval`, `hideVimModeIndicator` |
 | `POST /api/statusline/copy` | `profile`, `to` |
 | `POST /api/statusline/all` | `profile`: its status line goes to every other profile, one backup |

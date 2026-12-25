@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Smart Routing**, in the new Routing tab: each task Claude gives to an agent runs on the cheapest model that fits it, and goes one model up when the agent could not complete it. Three modes (Economy, Balanced, Performance), a model and an effort per difficulty, rules you can add, edit and reorder, excluded models, settings for every profile or for one. Off until you turn it on; the model of the conversation itself never changes, because no hook can change it.
+- Smart Routing analytics, kept only on this computer: tasks, models, escalations and tokens as measured, and the saving as an estimate, with its baseline.
+- **Local model**, in the Routing tab: with Ollama or LM Studio, Claude can give read-only tasks (searches, summaries) to a model on this computer, which uses none of the plan; what it cannot do goes to an agent. The tasks run in Claude Code, Codex or Qwen Code. `claude-local` starts a whole session on it. The server must be on this computer, and your sign-in is never sent to it. **Check** says whether the model uses tools and how much context it really has.
+- `cc-profiles route "<task>"` prints the model Smart Routing would give a task, and why.
+
+### Changed
+- The tabs sit a little closer together, so all fifteen fit in one row on a wide window.
+
 ## [0.9.5] - 2026-12-24
 
 ### Added

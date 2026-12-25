@@ -13,6 +13,7 @@ cc-profiles reinstall [--yes]
 cc-profiles uninstall [--purge] [--yes]
 cc-profiles label
 cc-profiles which [PATH] [--dir]
+cc-profiles route "TASK"
 cc-profiles shell-init [zsh|bash]
 cc-profiles --version
 ```
@@ -29,6 +30,9 @@ cc-profiles --version
 | `reinstall` | | install cc-profiles again from scratch with the tool it was installed with (`pipx install --force`, `uv tool install --force --reinstall`, `brew reinstall` or `pip install --force-reinstall`), for when something is broken. Stops the server first and starts it again afterwards if it was running. `~/.cc-profiles` (settings, templates, backups) and the profiles are kept. Asks before doing anything; `--yes` skips the question. A source checkout cannot reinstall itself |
 | `uninstall` | | remove cc-profiles: stops the server, stops adding `/cc-profiles` and removes the copies it wrote (with a backup), removes the [profile by folder](guides/profile-by-folder.md) line and the [Mac app](mac-app.md), then uninstalls the app with the tool it was installed with. Keeps `~/.cc-profiles` unless `--purge`. Never touches the profiles. Asks before doing anything; `--yes` skips the question. See [Uninstall](uninstall.md) for what stays |
 | `label` | | print the active profile's name and exit (see [Status line](status-line.md)) |
+| `route "TASK"` | | print, as JSON, the model [Smart Routing](guides/smart-routing.md) would give the task in the current profile, and why. Starts nothing |
+| `local "TITLE"` | | give a read-only task in the current folder to the [local model](guides/smart-routing.md#local-model), with its instructions on standard input, and print the report. Works where **Local tasks** is on |
+| `local-session [ARGS]` | | start Claude Code on the local model, with Claude Code's own arguments; `claude-local` runs it |
 | `which [PATH]` | the current folder | print the name of the profile the [rules](concepts.md#rules) give `PATH`; with `--dir`, its config folder as an absolute path. Prints nothing and exits with status 1 when no rule matches, the rule says `shared`, or it names a profile that no longer exists. Read-only and fast (it does not load the server): it runs every time the [profile by folder](guides/profile-by-folder.md) function starts `claude` |
 | `shell-init [zsh\|bash]` | from `$SHELL` | print the `claude` shell function of [profile by folder](guides/profile-by-folder.md), for `eval "$(cc-profiles shell-init zsh)"` in your shell's startup file |
 | `--version` | | print the version and exit |
@@ -154,6 +158,14 @@ Optional, `"most"`, `"weekly"` or `"order"`; absent means `"most"`. Which accoun
 
 Linux. Like `mac_app`, for the desktop entry `~/.local/share/applications/cc-profiles.desktop`: absent until the first start adds it, `false` (`cc-profiles install-app --off`) means it is never added.
 
+### `routing`
+
+The [Smart Routing](guides/smart-routing.md) settings: `global`, which every profile follows, and `profiles`, with the settings of the profiles that have their own (by id). Each has `enabled`, `mode` (`economy`, `balanced` or `performance`), `default_model` (`auto` or a model), `levels` (a `model` and an `effort` for `simple`, `standard` and `complex`), `escalation`, `max_escalations` (1 to 3), `excluded`, `local` (read-only tasks to the local model) and `rules`. A key that is missing takes its default. Change them in the Routing tab, which also writes the hooks and agents.
+
+### `local_model`
+
+Optional: the [local model](guides/smart-routing.md#local-model), `{"url", "model", "context", "command", "harness"}`. `url` must be `http://` on this computer (`127.0.0.1`, `localhost` or `[::1]`), or it is ignored. `command` is its launcher in `~/.local/bin`, empty for none. `harness` is what runs the tasks, `claude` (the default), `codex` or `qwen`; `command` always starts Claude Code.
+
 ### `slash_command`
 
 Optional; absent until the first start, which adds `/cc-profiles` to every profile. `false` (`cc-profiles install-command --off`) means cc-profiles never adds or updates it.
@@ -171,7 +183,9 @@ Profile templates are `.zip` files in `~/.cc-profiles/templates/<name>.zip`, in 
 | Path | When |
 |---|---|
 | profile folders and `~/.claude.json` | the operations you run |
+| `settings.json` and `agents/cc-simple.md`, `cc-standard.md`, `cc-complex.md` of a profile | [Smart Routing](guides/smart-routing.md) is on there: hooks ending in `# cc-profiles smart routing`, and agents starting with `# managed by cc-profiles`. Only those are ever rewritten, and they are removed when it is turned off |
 | `~/.local/bin/<command>` | creating, editing or deleting a profile (launcher scripts). Only files containing `# managed by cc-profiles` are ever rewritten or removed |
+| `~/.local/bin/claude-local` | the [local model](guides/smart-routing.md#local-model)'s command, with the name you chose, marked like the profiles' ones |
 | `~/.local/bin/<command>` and `<command>-paste` of a remote machine | its launchers (`remotes.py`), marked like the profiles' ones: `ssh -t -- <host>` and Claude Code there; images sent with `scp` to `~/.cache/cc-profiles-images` on that computer |
 | `~/.config/gh`, `~/.config/gh-<id>`, `~/.config/gh-accounts` | GitHub CLI folders. At start, each profile without one gets `~/.config/gh-<id>` (a copy of `config.yml` and of `hosts.yml` without any token line), and `GH_CONFIG_DIR` in the `env` of its `settings.json`; picking an account rewrites the `user:` line of its `hosts.yml`, removing an account its entry. At start, a profile without a commit identity gets the one of its account (`GIT_AUTHOR_*` and `GIT_COMMITTER_*` in its `env`). Picking an SSH key sets `GIT_SSH_COMMAND` in its `env`; `~/.ssh` is only listed, never written. Tokens in the system keychain are never read or written. See [A GitHub account per profile](guides/profiles.md#a-github-account-per-profile) |
 | `~/Applications/cc-profiles.app` | macOS, the [Mac app](mac-app.md): only an app marked as made by cc-profiles is ever rewritten or removed |

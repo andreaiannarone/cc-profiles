@@ -14,6 +14,7 @@ from .core import (CONFIG_FILE, DATA_DIR, HOME, ApiError, Backup, fault_point, f
 from .sharing import link_shared, primary, share_items
 from .launchers import launcher_path, write_launcher
 from .health import list_profiles
+from .smartrouting import sync_routing
 from .transfer import export_profile, open_export, unpack_export
 
 EVERY = {"day": 86400, "week": 7 * 86400}
@@ -245,5 +246,6 @@ def op_restore_export(pid):
     if cmd and cmd != "claude" and not os.path.lexists(launcher_path(cmd)):
         write_launcher(cmd, prof["dir"], prof["label"], bk)
     bk.note(f"from {pretty(path)}" + (f", shared again: {', '.join(share)}" if share else ""))
+    sync_routing(bk)
     return {"message": f"{prof['label']} restored from the export of {day}. It is not logged in: "
                        f"run {cmd or 'claude'} and log in with /login.", "backup": bk.close()}

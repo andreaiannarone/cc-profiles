@@ -20,6 +20,10 @@ Everything stays on your computer, in `~/.cc-profiles`:
 - the backups of every change, so it can be undone;
 - the plan limits history, by account email, for 90 days (`quota-history.json`).
 
+[Smart Routing](guides/smart-routing.md) is off until you turn it on. Then it keeps, in `~/.cc-profiles/routing/`, the title of each task given to an agent, the model and the tokens it used: never the instructions or the answers.
+
+The [local model](guides/smart-routing.md#local-model) is off until you set it up. Its tasks go only to a server on this computer, without your sign-in. Whole sessions on it are kept in `~/.cc-profiles/local-claude`, like Claude Code keeps any conversation.
+
 The automatic export is off until you turn it on. Then it writes a copy of each profile, conversations included and never the sign-in, to `iCloud Drive/cc-profiles exports` when iCloud Drive is there, where iCloud syncs it like any other file, or else to `~/.cc-profiles/exports`.
 
 Deleting `~/.cc-profiles` (or `cc-profiles uninstall --purge`) removes all of it.

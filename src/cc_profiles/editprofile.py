@@ -25,6 +25,7 @@ from .paths import (history_lines, memory_files, memory_sharers, path_index, pro
                     same_folder, same_folder_users)
 from .projects import move_history, move_plan, move_project_into
 from .sharing import SHARE_ITEMS, item_users, primary
+from .smartrouting import drop_profile
 from .launchers import (
     alias_files,
     command_conflict,
@@ -306,6 +307,7 @@ def op_delete_profile(pid, merge_into=None, force=False):
         bk.note(f"merged into {dst['label']}: {moved} projects, {conv} conversations, {hist} prompts")
     cfg = load_config()
     cfg["profiles"] = [p for p in cfg["profiles"] if p["id"] != pid]
+    drop_profile(cfg, pid, bk)
     write_json(CONFIG_FILE, cfg)
     cmd = prof.get("command", "")
     removed = []

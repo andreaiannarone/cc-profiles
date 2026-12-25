@@ -85,8 +85,12 @@ def rewrite_alias(old_cmd, new_line, bk):
 def command_conflict(command, others):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}", command):
         return "Invalid command: letters, digits, dashes and underscores only"
-    remote = [r for r in load_config().get("remotes", []) if isinstance(r, dict)]  # remote machines: 2 commands each
+    cfg = load_config()
+    remote = [r for r in cfg.get("remotes", []) if isinstance(r, dict)]  # remote machines: 2 commands each
+    local = cfg.get("local_model")
     taken = {p.get("command") for p in list(others) + remote} | {f"{r.get('command')}-paste" for r in remote}
+    if isinstance(local, dict) and local.get("command"):
+        taken.add(local["command"])
     if command == "claude" or command in taken:
         return f"The command {command} is already used"
     existing = shutil.which(command)
