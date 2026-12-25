@@ -21,7 +21,7 @@ function layoutTabs() {
   more.hidden = true;  // measured without the More button, which would take room of its own
   more.hidden = row.scrollWidth <= row.clientWidth;
   if (more.hidden) { menu.replaceChildren(); return; }
-  const gap = 4, avail = nav.clientWidth - more.offsetWidth - 8, w = b => b.offsetWidth + gap;  // gaps: 4px in the row, 8px before More
+  const gap = 2, avail = nav.clientWidth - more.offsetWidth - 8, w = b => b.offsetWidth + gap;  // gaps: 2px in the row, 8px before More
   const active = TAB_BUTTONS.find(b => b.classList.contains("on"));
   let used = active ? w(active) : 0, full = false;
   const keep = new Set(active ? [active] : []);
@@ -43,7 +43,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".more")) showMo
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#moremenu").hidden) { showMore(false); $("#tabs-more").focus(); } });
 new ResizeObserver(() => layoutTabs()).observe($("#tabs"));
 // g then a letter: the tab's initial, or a distinctive letter when the initial is taken
-const GO_KEYS = [["p", "projects"], ["m", "memories"], ["c", "conversations"], ["u", "usage"], ["s", "skills"], ["a", "agents"], ["d", "commands"], ["x", "mcp"], ["l", "plugins"],
+const GO_KEYS = [["p", "projects"], ["m", "memories"], ["c", "conversations"], ["u", "usage"], ["s", "skills"], ["a", "agents"], ["d", "commands"], ["x", "mcp"], ["l", "plugins"], ["i", "routing"],
                  ["r", "profiles"], ["o", "compare"], ["b", "backups"], ["h", "health"], ["t", "settings"]];
 function showKeys() {
   const name = tab => $(`#tabs button[data-tab="${tab}"] .tl`).textContent;
@@ -94,6 +94,7 @@ document.addEventListener("click", async e => {
     if (S.tab === "plugins") return loadPlugins();
     if (S.tab === "settings") return loadSettings(S.set?.profile || S.profiles[0]?.id);
     if (S.tab === "backups") return loadBackups();
+    if (S.tab === "routing") return loadRouting();
     return render();
   }
   if (t.id === "keys-btn") return showKeys();
@@ -167,6 +168,7 @@ function render() {
   else if (EXT_TABS.includes(S.tab)) renderExt();
   else if (S.tab === "plugins") renderPlugins();
   else if (S.tab === "backups") renderBackups();
+  else if (S.tab === "routing") { if (S.route) renderRouting(); }
   else renderHealth();
 }
 $("#about-btn").onclick = openAbout;

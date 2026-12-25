@@ -130,6 +130,7 @@ cc-profiles
 - 🗂️ **Projects**: see which profile each project belongs to and what it holds in each one. Move a project to another profile with its conversations, memories, file snapshots, prompt history and per-project settings, after a preview of every file it touches. Relink a project whose folder you moved or renamed, picking the folder in your system's dialog, or merge its history into a project you already have. Assign projects with simple path rules.
 - 🧠 **Memories**: browse, edit, move and delete the memories of every project, with the `MEMORY.md` indexes kept in sync. Share a project's memory between profiles, so what Claude learns about it with one account the other knows too.
 - 💬 **Conversations**: read the conversations of every project, and move a single one to another profile, with its file snapshots, or delete it.
+- 🧭 **Smart Routing**: each task Claude gives to an agent runs on the cheapest model that fits it (Haiku, Sonnet or Opus), and goes one model up when it was not completed. Modes, your own rules, per profile or for all, and local analytics. Off until you turn it on; the conversation's own model never changes. Read-only tasks, or whole sessions, can also run on a local model (Ollama, LM Studio).
 - 📊 **Usage**: tokens per day, per project, per model and per profile, with an estimated cost at list price (subscription plans are not billed per token), read from the conversations Claude Code saves.
 - 👤 **Profiles**: see the account each profile is signed in with and how much of its plan's 5-hour and weekly limits is used. Create a profile, empty, copied from another one or from a template you saved (settings, permissions, skills, MCP servers; never conversations or credentials); rename it, change its command, or delete it, optionally merging its content into another profile first, after a preview of everything it touches. Each profile also gets its own GitHub account (a GitHub CLI folder named after it) and commit identity, without touching tokens.
 - 🧩 **Skills**: browse, create, edit, copy and delete the skills of each profile, or copy one to every profile at once.
@@ -356,6 +357,7 @@ The **Projects** tab assigns each project to a profile using rules: "a path cont
 - **[Projects](https://cc-profiles.andreaia.com/guides/projects.html)**: move, relink, assign
 - **[Memories](https://cc-profiles.andreaia.com/guides/memories.html)**: browse, edit, move
 - **[Conversations](https://cc-profiles.andreaia.com/guides/conversations.html)**: read, move one to another profile, delete
+- **[Smart Routing](https://cc-profiles.andreaia.com/guides/smart-routing.html)**: each agent on the cheapest model that fits its task
 - **[Usage](https://cc-profiles.andreaia.com/guides/usage.html)**: tokens and estimated cost per day, project, model and profile
 - **[Profiles and sharing](https://cc-profiles.andreaia.com/guides/profiles.html)**: create, edit, delete, share
 - **[Profile by folder](https://cc-profiles.andreaia.com/guides/profile-by-folder.html)**: `claude` starts in the profile of the folder you are in

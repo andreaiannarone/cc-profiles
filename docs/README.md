@@ -34,6 +34,7 @@ Source code, issues and releases are on [GitHub](https://github.com/andreaiannar
    - [Profile by folder](guides/profile-by-folder.md): `claude` starts in the profile of the folder you are in
    - [Skills and MCP servers](guides/skills-and-mcp.md): browse, create, edit, copy and delete skills and MCP servers
    - [Agents](guides/agents.md): create, edit, copy and delete subagents, with a form for their model, tools and instructions
+   - [Smart Routing](guides/smart-routing.md): each agent on the cheapest model that fits its task
    - [Commands](guides/commands.md): create, edit, copy and delete custom slash commands
    - [Search and compare](guides/search-and-compare.md): search every profile at once, compare two profiles side by side
    - [Plugins](guides/plugins.md): see the installed plugins and turn them on or off

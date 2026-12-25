@@ -25,6 +25,8 @@ If you turned on [Profile by folder](guides/profile-by-folder.md), turn it off i
 
 You can skip this: the line checks that `cc-profiles` exists, so once it is uninstalled `claude` simply runs as usual. Remove the line by hand later if you like.
 
+If **Smart Routing** is on, `cc-profiles uninstall` also takes its hooks and agents out of your profiles, and removes the local model's command (`claude-local`). By hand, turn it off in the Routing tab first.
+
 ### 2. Remove the /cc-profiles command
 
 cc-profiles wrote `commands/cc-profiles.md` in each profile. First tell it to stop, or it adds them again at its next start, then remove the ones it wrote, which start with `# managed by cc-profiles`:

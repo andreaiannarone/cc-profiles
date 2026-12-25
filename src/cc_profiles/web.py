@@ -48,6 +48,9 @@ from .settings import (
     setting_all_plan,
 )
 from .statusline import get_statusline, op_statusline, op_statusline_all, op_statusline_copy, statusline_all_plan, statusline_preview
+from .localmodels import local_check, local_state, op_local_remove, op_local_save
+from .smartrouting import op_routing_clear, op_routing_inherit, op_routing_reset, op_routing_save, routing_state, routing_try
+from .routingstats import routing_stats
 from .health import candidates, health
 from .backups import (backup_auto, backup_changes, backup_title, list_backups, op_backup_auto, op_backup_delete, op_backup_keep,
                       op_backup_prune, op_restore)
@@ -333,6 +336,10 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/profiles/delete/preview": lambda: delete_plan(q["id"], q.get("merge_into") or None),
                 "/api/profiles/rename-folder/preview": lambda: rename_folder_plan(q["id"], q.get("name")),
                 "/api/settings/field/all/preview": lambda: setting_all_plan(q["profile"], q["key"]),
+                "/api/routing": lambda: routing_state(q["scope"]),
+                "/api/local": lambda: local_state(),
+                "/api/local/check": lambda: local_check(q["url"], q["model"], q["context"]),  # a GET: up to 3 min, outside the write lock
+                "/api/routing/stats": lambda: routing_stats(q.get("profile", "all"), q.get("days", "30")),
                 "/api/statusline": lambda: get_statusline(q["profile"]),
                 "/api/statusline/preview": lambda: statusline_preview(q["profile"], q.get("parts", ""), q.get("separator", "space"),
                                                                      q.get("colors", "1"), q.get("limits", "used")),
@@ -432,6 +439,13 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/settings/permissions": lambda: op_permissions(b["profile"], b.get("rules") or {}),
                 "/api/settings/field/all": lambda: op_setting_all(b["profile"], b["key"]),
                 "/api/settings/fields": lambda: op_settings_many(b["profile"], b.get("values")),
+                "/api/local/save": lambda: op_local_save(b.get("url"), b.get("model"), b.get("context"), b.get("command"), b.get("harness") or "claude"),
+                "/api/local/remove": lambda: op_local_remove(),
+                "/api/routing/save": lambda: op_routing_save(b["scope"], b.get("settings")),
+                "/api/routing/inherit": lambda: op_routing_inherit(b["scope"], b.get("inherit") is True),
+                "/api/routing/reset": lambda: op_routing_reset(b["scope"]),
+                "/api/routing/clear": lambda: op_routing_clear(b["scope"]),
+                "/api/routing/try": lambda: routing_try(b.get("settings"), b.get("task"), b.get("prompt"), b.get("agent")),
                 "/api/statusline": lambda: op_statusline(b["profile"], b),
                 "/api/statusline/copy": lambda: op_statusline_copy(b["profile"], b["to"]),
                 "/api/statusline/all": lambda: op_statusline_all(b["profile"]),

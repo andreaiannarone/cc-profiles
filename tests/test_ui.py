@@ -201,7 +201,7 @@ def test_tabs_that_do_not_fit_go_into_the_more_menu(page_on_sandbox):
     assert page.evaluate("document.documentElement.scrollWidth") <= 375  # nothing scrolls sideways
     page.set_viewport_size({"width": 1440, "height": 900})
     page.wait_for_selector("#tabs-more", state="hidden")
-    assert len(row()) == 14
+    assert len(row()) == 15
     assert errors == []
 
 
@@ -1253,3 +1253,66 @@ def test_automatic_export_and_restore_from_it(page_on_sandbox, tmp_path):
     page.wait_for_selector("[data-prestore]", state="detached")
     assert (tmp_path / "sandbox" / ".claude-client").is_dir()
     assert errors == []
+
+
+def test_smart_routing_tab(page_on_sandbox):
+    page, errors = page_on_sandbox
+    page.click('#tabs button[data-tab="routing"]')
+    page.wait_for_selector("#rt-on", state="attached")
+    assert page.is_hidden("#rt-bar") and not page.is_checked("#rt-on")
+    # a task to try, with settings that are not saved yet
+    page.fill("#rt-task", "Security review of the login")
+    page.press("#rt-task", "Enter")
+    page.wait_for_selector("#rt-tried b")
+    assert "Opus" in page.inner_text("#rt-tried")
+    page.click('[data-rtmode="economy"]')
+    page.wait_for_selector("#rt-bar:not([hidden])")
+    # a new rule goes first; one without a name is refused
+    page.click("#rt-add")
+    page.fill("#rr-words", "invoice*")
+    page.click(".modal .btn.primary")
+    page.fill("#rr-name", "Invoices")
+    page.select_option("#rr-target", "opus")
+    page.click(".modal .btn.primary")
+    page.wait_for_selector(".rtrules tbody tr:first-child:has-text('Invoices')")
+    page.click("#rt-save")
+    page.wait_for_selector(".modal-bg")
+    assert "cc-simple" in page.inner_text(".modal")
+    page.click(".modal .btn.primary")
+    page.wait_for_selector(".rtstatus >> text=on · economy")
+    assert page.is_checked("#rt-on") and page.is_hidden("#rt-bar")
+    # a profile follows the global settings until it gets its own
+    page.click('[data-rtscope="work"]')
+    page.click("#rt-own")
+    page.wait_for_selector("#rt-inherit")
+    page.click('[data-rtmode="off"]')
+    page.click("#rt-save")
+    page.wait_for_selector(".rtstatus >> text=off")
+    assert errors == []
+
+
+def test_local_model_section(page_on_sandbox):
+    page, errors = page_on_sandbox
+    page.click('#tabs button[data-tab="routing"]')
+    page.wait_for_selector("#rl-edit")
+    assert page.is_disabled("#rt-local")  # nothing to turn on until a model is set up
+    page.click("#rl-edit")
+    page.fill("#rl-url", "https://example.com")
+    page.fill("#rl-model", "tiny:1b")
+    page.click(".modal .btn.primary")  # refused: the form comes back with what was written
+    page.wait_for_selector(".toast:has-text('on this computer')")
+    page.wait_for_selector("#rl-url")
+    assert page.input_value("#rl-model") == "tiny:1b"
+    page.fill("#rl-url", "http://127.0.0.1:9")
+    page.click(".modal .btn.primary")
+    page.wait_for_selector("#rl-remove")
+    assert "not available" in page.inner_text("section:has(#rl-remove)")
+    page.click("#rl-check")
+    page.wait_for_selector("#rl-result >> text=No answer")
+    page.click("label.switch:has(#rt-local)")
+    page.wait_for_selector("#rt-bar:not([hidden])")
+    page.click("#rt-cancel")
+    page.click("#rl-remove")
+    page.click(".modal .btn.danger")
+    page.wait_for_selector("#rl-remove", state="detached")
+    assert [e for e in errors if "400 (Bad Request)" not in e] == []  # the address that was refused
