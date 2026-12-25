@@ -334,18 +334,24 @@ function renderPlugins() {
   const x = S.plug, d = x.data;
   const seg = `<div class="seg" style="max-width:360px">${S.profiles.map(p => `<button data-plugprof="${p.id}" class="${x.profile === p.id ? "on" : ""}">${esc(p.label)}</button>`).join("")}</div>`;
   const head = `<div class="toolbar">${seg}<span class="hint">Install and remove plugins with <code>/plugin</code> in Claude Code; here you see them and turn them on or off.</span></div>`;
-  if (x.error) $("#main").innerHTML = `${head}<div class="empty">${esc(x.error)}</div>`;
-  else if (!d) $("#main").innerHTML = `${head}<div class="empty">${LOADER} Loading plugins…</div>`;
-  else $("#main").innerHTML = `${head}
-    <div class="ext-head" style="margin-top:0"><h2>Plugins</h2><span class="hint"><code>${esc(d.dir)}</code> · ${plural(d.plugins.length, "plugin", "plugins")}${d.shared ? ` · <span class="shared-note">${esc(d.shared)}: a change here applies there too</span>` : ""}</span></div>
-    <div class="table">${d.plugins.map((g, i) => `<div class="prow plug-row"><div class="txt">
-        <div class="t">${esc(g.plugin)}${g.mod ? ` <span class="badge b-none" data-mod title="A plugin of function hooks: it changes Claude Code itself">mod</span>` : ""} <span class="badge b-none">${esc(g.marketplace || "no marketplace")}</span>${g.version ? ` <span class="badge b-none">${esc(g.version)}</span>` : ""}${g.is_installed ? "" : ` <span class="badge b-warn">not installed</span>`}</div>
+  // i is the plugin's place in d.plugins: the buttons of both lists use it
+  const row = (g, i) => `<div class="prow plug-row"><div class="txt">
+        <div class="t">${esc(g.plugin)} <span class="badge b-none">${esc(g.marketplace || "no marketplace")}</span>${g.version ? ` <span class="badge b-none">${esc(g.version)}</span>` : ""}${g.is_installed ? "" : ` <span class="badge b-warn">not installed</span>`}</div>
         <div class="m">${g.installed ? `installed ${esc(g.installed)}` : ""}${g.scopes.length ? ` · ${esc(g.scopes.join(", "))}` : ""}${g.projects.length ? ` · ${g.projects.map(esc).join(", ")}` : ""}${g.path ? ` · <code>${esc(g.path)}</code>` : ""}</div>
         ${g.mod ? modLines(g.mod) : ""}
         <div class="m">${g.enabled == null ? "not set in the settings: Claude Code's default" : `${g.enabled ? "enabled" : "disabled"} in ${g.source === "local" ? "settings.local.json" : "settings.json"}`}</div></div>
       <div class="acts">${g.is_installed && g.scopes.includes("user") && S.profiles.length > 1 ? `<button class="btn small" data-plugcopy="${i}">Copy to…</button>` : ""}
-      <label class="switch" title="${g.enabled ? "Enabled" : "Disabled"}"><input type="checkbox" data-plugsw="${i}" ${g.enabled ? "checked" : ""} aria-label="Enable ${esc(g.name)}"><span></span></label></div></div>`).join("")
-      || `<div class="empty">No plugins in this profile. Install them with <code>/plugin</code> in Claude Code.</div>`}</div>
+      <label class="switch" title="${g.enabled ? "Enabled" : "Disabled"}"><input type="checkbox" data-plugsw="${i}" ${g.enabled ? "checked" : ""} aria-label="Enable ${esc(g.name)}"><span></span></label></div></div>`;
+  const rows = mod => (d?.plugins || []).flatMap((g, i) => !!g.mod === mod ? [row(g, i)] : []);
+  const plugs = rows(false), mods = rows(true);
+  if (x.error) $("#main").innerHTML = `${head}<div class="empty">${esc(x.error)}</div>`;
+  else if (!d) $("#main").innerHTML = `${head}<div class="empty">${LOADER} Loading plugins…</div>`;
+  else $("#main").innerHTML = `${head}
+    <div class="ext-head" style="margin-top:0"><h2>Plugins</h2><span class="hint"><code>${esc(d.dir)}</code> · ${plural(plugs.length, "plugin", "plugins")}${d.shared ? ` · <span class="shared-note">${esc(d.shared)}: a change here applies there too</span>` : ""}</span></div>
+    <div class="table">${plugs.join("")
+      || `<div class="empty">No ${mods.length ? "other " : ""}plugins in this profile. Install them with <code>/plugin</code> in Claude Code.</div>`}</div>
+    <div class="ext-head"><h2>Mods</h2><span class="hint">plugins that change Claude Code itself · ${plural(mods.length, "mod", "mods")}</span></div>
+    <div class="table" id="mods">${mods.join("") || `<div class="empty">No mods in this profile. They are installed with <code>/plugin</code> too.</div>`}</div>
     <div class="ext-head"><h2>Marketplaces</h2><span class="hint">where Claude Code finds plugins to install</span></div>
     <div class="mlist">${d.marketplaces.map(m => `<div><b>${esc(m.name)}</b> · <code>${esc(m.source)}</code>${m.updated ? ` · updated ${esc(m.updated)}` : ""}</div>`).join("") || `<div>None.</div>`}</div>`;
   document.querySelectorAll("[data-plugprof]").forEach(b => b.onclick = () => loadPlugins(b.dataset.plugprof));

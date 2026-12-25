@@ -31,6 +31,9 @@ The **Compare** tab puts two profiles side by side: pick them at the top. Rows t
 
 - **Settings**: the settings that differ, with the value in use in each profile and the file it comes from; **Show all** lists the ones that are the same too. **A → B** copies a value into the other profile, like editing it in the Settings tab.
 - **Permissions**: the `allow`, `ask` and `deny` rules of `settings.json` that only one profile has. **Add to …** adds the rule to the other profile and keeps its own rules.
+- **Hooks**: the hooks only one profile has, with their event and matcher. A hook that both have counts as the same even when one keeps it in `settings.json` and the other in `settings.local.json`. **Copy to …** adds it to the other profile.
+- **Status line and shortcuts**: whether the two status lines and the two `keybindings.json` are the same. **A → B** gives one profile the other's; replacing existing shortcuts asks first.
+- **Slash commands**: the commands only one profile has (**Copy to …** copies the file) and the ones both have with a different file, to edit in the Commands tab.
 - **Skills**: the skills only one profile has (**Copy to …** copies the whole folder) and the skills both have with a different `SKILL.md`, to edit in the Skills tab.
 - **Agents**: the agents only one profile has (**Copy to …** copies the file) and the agents both have with a different file, to edit in the Agents tab.
 - **MCP servers** available in every project: the servers only one profile has (**Copy to …** copies the configuration, never the sign-in) and the ones whose configuration differs.

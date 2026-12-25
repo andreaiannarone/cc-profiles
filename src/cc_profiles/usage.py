@@ -18,26 +18,31 @@ from .conversations import conversation_summary
 # ---------------------------------------------------------------------------
 # Prices
 # ---------------------------------------------------------------------------
-# Anthropic's list prices in USD per million tokens, checked on 2026-10-06 against
+# Anthropic's list prices in USD per million tokens, checked on 2026-12-24 against
 # https://platform.claude.com/docs/en/about-claude/pricing. They are
 # estimates: subscription plans (Pro, Max, Team) are not billed per token, and cloud
 # providers have their own prices. Cache write is the 5-minute price (1.25 × input);
 # writes Claude Code reports as 1-hour ones count at 2 × input. The first pattern that
 # matches the model id wins; a model that matches none counts tokens but no cost.
-PRICES_CHECKED = "2026-10-06"
+PRICES_CHECKED = "2026-12-24"
 PRICES = [
     # (pattern, family, input, output, cache write, cache read)
-    (r"opus-5-5", "Opus 5.5", 4.00, 20.00, 5.00, 0.20),
+    (r"opus-5-[5-9](?!\d)", "Opus 5.5 and 5.6", 4.00, 20.00, 5.00, 0.20),
     (r"opus-(5|4-[5-9])", "Opus 4.5–5", 5.00, 25.00, 6.25, 0.50),
     (r"opus", "Opus 4.1 and older", 15.00, 75.00, 18.75, 1.50),
+    (r"sonnet-5-[5-9](?!\d)", "Sonnet 5.5 and 5.6", 2.00, 10.00, 2.50, 0.10),
     (r"sonnet-5", "Sonnet 5", 2.00, 10.00, 2.50, 0.20),
     (r"sonnet", "Sonnet 4.6 and older", 3.00, 15.00, 3.75, 0.30),
+    (r"haiku-5", "Haiku 5.5", 0.10, 0.50, 0.125, 0.01),
     (r"haiku-4", "Haiku 4.5", 1.00, 5.00, 1.25, 0.10),
     (r"3-5-haiku|haiku-3-5", "Haiku 3.5", 0.80, 4.00, 1.00, 0.08),
     (r"haiku", "Haiku 3", 0.25, 1.25, 0.30, 0.03),
-    (r"(fable|mythos)-5-[1-9]", "Fable / Mythos 5.1", 10.00, 50.00, 12.50, 0.25),
+    (r"(fable|mythos)-5-[2-9](?!\d)", "Fable / Mythos 5.2", 8.00, 40.00, 10.00, 0.20),
+    (r"(fable|mythos)-5-1(?!\d)", "Fable / Mythos 5.1", 10.00, 50.00, 12.50, 0.25),
     (r"fable|mythos", "Fable / Mythos 5", 10.00, 50.00, 12.50, 1.00),
 ]
+# family → (prompt tokens, factor): a longer prompt multiplies every price of the reply
+LONG_PROMPT = {"Haiku 5.5": (100000, 5)}
 _PRICE_RE = [(re.compile(p), fam, prices) for p, fam, *prices in PRICES]
 _price_memo = {}
 
@@ -61,10 +66,13 @@ def price_of(model):
 
 
 def reply_cost(model, inp, out, cw5, cw1h, cr):
-    _, p = price_of(model)
+    fam, p = price_of(model)
     if p is None:
         return None
-    return (inp * p[0] + out * p[1] + cw5 * p[2] + cw1h * p[0] * 2 + cr * p[3]) / 1e6
+    over, factor = LONG_PROMPT.get(fam, (None, 1))
+    if over is None or inp + cw5 + cw1h + cr <= over:
+        factor = 1
+    return factor * (inp * p[0] + out * p[1] + cw5 * p[2] + cw1h * p[0] * 2 + cr * p[3]) / 1e6
 
 
 # ---------------------------------------------------------------------------

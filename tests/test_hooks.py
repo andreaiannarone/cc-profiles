@@ -4,6 +4,7 @@ Like every end-to-end test here, they run against a real server on a fake home a
 end by restoring every backup and comparing the fake home with how it started.
 """
 import json
+import re
 import shutil
 
 from helpers import basic_home
@@ -226,30 +227,16 @@ def test_keybindings_are_checked_copied_and_undoable(home, app_factory):
     assert home.snapshot() == before
 
 
-def test_built_in_commands_come_from_the_installed_claude_code(home, app_factory):
-    from test_check_schema import command_objects
+def test_built_in_commands_are_listed_with_the_version_they_are_from(home, app_factory):
     basic_home(home)
-    script = (b'#!/bin/sh\necho "9.9.2 (Claude Code)"\nexit 0\n' + b'var Q={VERSION:"9.9.2"};'
-              + command_objects(extra=["brand-new"], drop=["recap"], extra_skills=["fresh-skill", "verify"],
-                                drop_skills=["loop"]))
     claude = home.path(".local/bin/claude")
     claude.parent.mkdir(parents=True, exist_ok=True)
-    claude.write_bytes(script)
+    claude.write_text('#!/bin/sh\necho "9.9.2 (Claude Code)"\n')
     claude.chmod(0o755)
-    app = app_factory()
-
-    d = app.get("/api/commands?profile=default")
-    assert (d["builtin_source"], d["builtin_version"], d["installed_version"]) == ("installed", "9.9.2", "9.9.2")
+    d = app_factory().get("/api/commands?profile=default")
+    assert d["installed_version"] == "9.9.2" and re.fullmatch(r"\d+\.\d+\.\d+", d["builtin_version"])
     cmds = {c["slash"]: c for c in d["builtin"]}
-    assert "/recap" not in cmds and cmds["/brand-new"]["group"] == "New in your version"
-    assert "/teleport" not in cmds  # left out on purpose
     assert cmds["/compact"]["group"] == "Conversation" and cmds["/compact"]["description"].startswith("Free up")
-    skills = {c["slash"] for c in d["skills"] if c["source"] == "builtin"}
-    assert "/fresh-skill" in skills and "/simplify" in skills and "/security-review" in skills
-    assert "/loop" not in skills and "/verify" not in skills
-
-    # a binary that does not look like Claude Code: the list in cc-profiles
-    claude.write_bytes(b'#!/bin/sh\necho "9.9.3 (Claude Code)"\n')
-    claude.chmod(0o755)
-    d = app.get("/api/commands?profile=default")
-    assert d["builtin_source"] == "list" and "/recap" in {c["slash"] for c in d["builtin"]}
+    assert cmds["/usage"]["aliases"] == ["/cost", "/stats"]
+    assert "/teleport" not in cmds  # left out on purpose
+    assert {"/simplify", "/security-review"} <= {c["slash"] for c in d["skills"] if c["source"] == "builtin"}

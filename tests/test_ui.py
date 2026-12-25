@@ -201,7 +201,7 @@ def test_tabs_that_do_not_fit_go_into_the_more_menu(page_on_sandbox):
     assert page.evaluate("document.documentElement.scrollWidth") <= 375  # nothing scrolls sideways
     page.set_viewport_size({"width": 1440, "height": 900})
     page.wait_for_selector("#tabs-more", state="hidden")
-    assert len(row()) == 14
+    assert len(row()) == 15
     assert errors == []
 
 
@@ -335,6 +335,25 @@ def test_unassigned_projects_are_a_note_and_assign_shows_what_it_takes(page_on_s
     page.select_option("#rk", "exact")
     assert "Matches 1 project" in page.inner_text("#rmatch")  # the folder itself
     cancel(page)
+    assert errors == []
+
+
+def test_compare_copies_a_hook_and_a_command(page_on_sandbox, tmp_path):
+    page, errors = page_on_sandbox
+    root = tmp_path / "sandbox"
+    path = root / ".claude" / "settings.json"
+    path.write_text(json.dumps(dict(json.loads(path.read_text()), hooks={
+        "Notification": [{"hooks": [{"type": "command", "command": "say compare-me"}]}]})))
+    (root / ".claude" / "commands").mkdir(exist_ok=True)
+    (root / ".claude" / "commands" / "only-here.md").write_text("Hello.\n")
+    open_tab(page, "compare")
+    page.select_option("#cmp-b", label="Work")
+    page.click('tr:has-text("say compare-me") [data-cmp="hook"]')
+    page.wait_for_function("() => document.querySelector('.cmp') && !document.querySelector('#main').textContent.includes('say compare-me')")
+    page.click('[data-cmp="command"][data-name="only-here"]')
+    page.wait_for_function("() => document.querySelector('.cmp') && !document.querySelector('[data-name=\"only-here\"]')")
+    assert "say compare-me" in (root / ".claude-work" / "settings.json").read_text()
+    assert (root / ".claude-work" / "commands" / "only-here.md").read_text() == "Hello.\n"
     assert errors == []
 
 
@@ -860,10 +879,11 @@ def test_a_renamed_folder_shows_when_the_page_comes_back(page_on_sandbox, tmp_pa
 def test_a_mod_is_shown_copied_and_compared(page_on_sandbox):
     page, errors = page_on_sandbox
     open_tab(page, "plugins")
-    row = '.plug-row:has-text("tool-glance")'
-    assert page.inner_text(f"{row} [data-mod]") == "mod"
+    row = '#mods .plug-row:has-text("tool-glance")'  # in its own section, not among the plugins
+    page.wait_for_selector(row)
+    assert page.locator('.plug-row:has-text("tool-glance")').count() == 1
     assert "Adds: Pane, Status line, /tool-calls" in page.inner_text(row)
-    assert page.locator('.plug-row:has-text("commit-helper") [data-mod]').count() == 0  # command hooks: not a mod
+    assert page.locator('#mods .plug-row:has-text("commit-helper")').count() == 0  # command hooks: not a mod
     open_tab(page, "compare")
     page.select_option("#cmp-b", label="Work")
     page.wait_for_selector('[data-cmp="plugin"][data-name="tool-glance@team"]')
@@ -871,7 +891,7 @@ def test_a_mod_is_shown_copied_and_compared(page_on_sandbox):
     page.wait_for_selector("text=The same mods, on or off in both. ✓")
     open_tab(page, "plugins")
     page.click('[data-plugprof="work"]')
-    page.wait_for_selector(f"{row} [data-mod]")
+    page.wait_for_selector(row)
     page.click('[data-plugprof="default"]')
     page.wait_for_selector('.plug-row:has-text("commit-helper") [data-plugcopy]')
     page.click('.plug-row:has-text("commit-helper") [data-plugcopy]')
@@ -1088,6 +1108,62 @@ def test_share_a_projects_memory_with_another_profile(page_on_sandbox):
     assert errors == []
 
 
+def test_edit_a_sandbox_list_in_settings(page_on_sandbox, tmp_path):
+    page, errors = page_on_sandbox
+    path = tmp_path / "sandbox" / ".claude" / "settings.json"
+    kept = {"path": "~/Reports", "access": "write"}
+    path.write_text(json.dumps(dict(json.loads(path.read_text()), sandbox={"filesystem": {"ask": [kept, "~/Notes"]}})))
+    open_tab(page, "settings")
+    box = '[data-sfield="sandbox.filesystem.ask"]'
+    page.wait_for_selector(box)
+    assert page.input_value(box) == "~/Notes"
+    assert "1 entry with options, kept" in page.inner_text('[data-srow="sandbox.filesystem.ask"]')
+    page.fill(box, "~/Notes\n~/Documents\n")
+    assert page.is_visible("#gen-bar")
+    page.fill(box, "~/Notes")  # undone by hand: nothing to save
+    assert not page.is_visible("#gen-bar")
+    page.fill(box, "~/Notes\n~/Documents\n")
+    page.click("#gen-save")
+    page.wait_for_function("() => document.querySelector('#gen-bar')?.hidden")
+    assert json.loads(path.read_text())["sandbox"]["filesystem"]["ask"] == ["~/Notes", "~/Documents", kept]
+    assert errors == []
+
+
+def test_toast_has_a_bar_for_the_time_left(page_on_sandbox):
+    page, errors = page_on_sandbox
+    bar = """() => { const c = getComputedStyle(document.querySelector('.toast'), '::after');
+        return [c.animationName, c.animationDuration]; }"""
+    page.evaluate("toast('Saved')")
+    assert page.evaluate(bar) == ["toast-time", "3.5s"]
+    page.hover(".toast .tmsg")
+    assert page.evaluate(bar)[0] == "none"  # held: the bar is empty and the toast stays
+    page.mouse.move(5, 5)
+    assert page.evaluate(bar)[0] == "toast-time"
+    page.wait_for_function("() => !document.querySelector('.toast')", timeout=8000)
+    page.evaluate("toast('Failed', '', true)")
+    assert page.evaluate(bar) == ["toast-time", "6s"]
+    page.emulate_media(reduced_motion="reduce")
+    assert page.evaluate(bar)[0] == "none"
+    assert errors == []
+
+
+def test_fix_a_memory_index_from_the_page(page_on_sandbox, tmp_path):
+    page, errors = page_on_sandbox
+    folder = next(p for p in (tmp_path / "sandbox" / ".claude" / "projects").glob("*code-personal-blog"))
+    index = folder / "memory" / "MEMORY.md"
+    index.write_text(index.read_text() + "- [Gone](gone.md) — deleted\n" + "- filler\n" * 210)
+    open_tab(page, "memories")
+    page.click('[data-mproj]:has-text("code/personal/blog")')
+    page.wait_for_selector("#mfix")
+    assert "Claude Code does not load its last" in page.inner_text(".memindex")
+    assert page.is_visible('[data-mproj]:has-text("code/personal/blog") .badge.b-warn')
+    page.click("#mfix")
+    page.click('.modal button:has-text("Fix index")')
+    page.wait_for_function("() => !document.querySelector('#mfix')")
+    assert "gone.md" not in index.read_text() and "the first 200 lines" in page.inner_text(".memindex")
+    assert errors == []
+
+
 def test_closing_move_memory_while_it_loads_projects(page_on_sandbox):
     """Move memory…: another profile picked and the dialog closed before its projects arrive."""
     page, errors = page_on_sandbox
@@ -1177,3 +1253,66 @@ def test_automatic_export_and_restore_from_it(page_on_sandbox, tmp_path):
     page.wait_for_selector("[data-prestore]", state="detached")
     assert (tmp_path / "sandbox" / ".claude-client").is_dir()
     assert errors == []
+
+
+def test_smart_routing_tab(page_on_sandbox):
+    page, errors = page_on_sandbox
+    page.click('#tabs button[data-tab="routing"]')
+    page.wait_for_selector("#rt-on", state="attached")
+    assert page.is_hidden("#rt-bar") and not page.is_checked("#rt-on")
+    # a task to try, with settings that are not saved yet
+    page.fill("#rt-task", "Security review of the login")
+    page.press("#rt-task", "Enter")
+    page.wait_for_selector("#rt-tried b")
+    assert "Opus" in page.inner_text("#rt-tried")
+    page.click('[data-rtmode="economy"]')
+    page.wait_for_selector("#rt-bar:not([hidden])")
+    # a new rule goes first; one without a name is refused
+    page.click("#rt-add")
+    page.fill("#rr-words", "invoice*")
+    page.click(".modal .btn.primary")
+    page.fill("#rr-name", "Invoices")
+    page.select_option("#rr-target", "opus")
+    page.click(".modal .btn.primary")
+    page.wait_for_selector(".rtrules tbody tr:first-child:has-text('Invoices')")
+    page.click("#rt-save")
+    page.wait_for_selector(".modal-bg")
+    assert "cc-simple" in page.inner_text(".modal")
+    page.click(".modal .btn.primary")
+    page.wait_for_selector(".rtstatus >> text=on · economy")
+    assert page.is_checked("#rt-on") and page.is_hidden("#rt-bar")
+    # a profile follows the global settings until it gets its own
+    page.click('[data-rtscope="work"]')
+    page.click("#rt-own")
+    page.wait_for_selector("#rt-inherit")
+    page.click('[data-rtmode="off"]')
+    page.click("#rt-save")
+    page.wait_for_selector(".rtstatus >> text=off")
+    assert errors == []
+
+
+def test_local_model_section(page_on_sandbox):
+    page, errors = page_on_sandbox
+    page.click('#tabs button[data-tab="routing"]')
+    page.wait_for_selector("#rl-edit")
+    assert page.is_disabled("#rt-local")  # nothing to turn on until a model is set up
+    page.click("#rl-edit")
+    page.fill("#rl-url", "https://example.com")
+    page.fill("#rl-model", "tiny:1b")
+    page.click(".modal .btn.primary")  # refused: the form comes back with what was written
+    page.wait_for_selector(".toast:has-text('on this computer')")
+    page.wait_for_selector("#rl-url")
+    assert page.input_value("#rl-model") == "tiny:1b"
+    page.fill("#rl-url", "http://127.0.0.1:9")
+    page.click(".modal .btn.primary")
+    page.wait_for_selector("#rl-remove")
+    assert "not available" in page.inner_text("section:has(#rl-remove)")
+    page.click("#rl-check")
+    page.wait_for_selector("#rl-result >> text=No answer")
+    page.click("label.switch:has(#rt-local)")
+    page.wait_for_selector("#rt-bar:not([hidden])")
+    page.click("#rt-cancel")
+    page.click("#rl-remove")
+    page.click(".modal .btn.danger")
+    page.wait_for_selector("#rl-remove", state="detached")
+    assert [e for e in errors if "400 (Bad Request)" not in e] == []  # the address that was refused

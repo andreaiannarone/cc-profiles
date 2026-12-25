@@ -30,6 +30,7 @@ from .command import command_state, command_wanted, write_command
 from .launchers import launcher_dir_in_path, write_launcher
 from .newprofile import PROJECT_DATA, RUNTIME, add_profile_to_config, check_new_profile
 from .github import new_profile_folder
+from .smartrouting import sync_routing
 
 # ---------------------------------------------------------------------------
 # Export and import
@@ -275,4 +276,5 @@ def op_import_profile(zip_path, label, pid, template=None, share=None):
         msg += f" {gh[0].upper()}{gh[1:]}."
     if not launcher_dir_in_path():
         msg += f" Note: {pretty(LAUNCHER_DIR)} is not in your PATH yet."
+    sync_routing(bk)
     return {"message": msg, "backup": bk.close()}

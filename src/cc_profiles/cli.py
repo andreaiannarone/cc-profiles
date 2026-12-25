@@ -23,6 +23,8 @@ from . import linuxapp
 from .macapp import app_for, ensure_app, install_app, set_app_off
 from .projects import list_projects
 from .remotes import ensure_remotes
+from .localmodels import ensure_local
+from .smartrouting import ensure_routing
 from .search import warm_search
 from .usage import warm_usage
 from .updater import auto_check
@@ -170,6 +172,20 @@ def serve(port, open_browser):
     except Exception as e:  # never a reason not to start
         core.abort_open_backups(str(e))
         print(f"Could not add or update the applications menu entry: {e}. Run: cc-profiles install-app")
+    try:  # Smart Routing's hooks and agents where it is on, none where it is off
+        lines, backup = ensure_routing()
+        if lines:
+            print("Smart Routing: " + "; ".join(lines) + f" (backup {pretty(backup)})")
+    except Exception as e:  # never a reason not to start
+        core.abort_open_backups(str(e))
+        print(f"Could not update Smart Routing's hooks: {e}")
+    try:  # the local model's command follows the version and the place of cc-profiles
+        lines, backup = ensure_local()
+        if lines:
+            print("Local model: " + "; ".join(lines) + f" (backup {pretty(backup)})")
+    except Exception as e:  # never a reason not to start
+        core.abort_open_backups(str(e))
+        print(f"Could not update the local model's command: {e}")
     try:  # the remote machines' commands follow the current version and this computer's name
         lines, backup = ensure_remotes()
         if lines:
@@ -365,6 +381,9 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("label", help="print the label of the active profile (for status lines)")
     add_parsers(sub)  # which, shell-init: entry.main runs them without loading the server
+    sub.add_parser("route", help="print the model Smart Routing would give a task, and why (entry.main runs it)")
+    sub.add_parser("local", help="give a read-only task in this folder to the local model (entry.main runs it)")
+    sub.add_parser("local-session", help="start Claude Code on the local model (entry.main runs it)")
     ic = sub.add_parser("install-command", help="add the /cc-profiles command to Claude Code in every profile "
                         "(cc-profiles does it by itself the first time it starts)")
     ic.add_argument("--off", action="store_true", help="stop adding and updating /cc-profiles in your profiles")

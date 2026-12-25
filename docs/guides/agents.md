@@ -43,7 +43,7 @@ Agents that installed plugins bring are listed below, under **From plugins**, re
 | Name | `name` | how Claude and `claude --agent` call it; also the file name, `agents/<name>.md`. Lowercase letters, digits and dashes. Changing it renames the file |
 | Description | `description` | when Claude should use it. Required: Claude reads it to pick the agent, so say what it does and when |
 | Model | `model` | `inherit` (the conversation's model), `sonnet`, `opus`, `haiku` or `fable`; not set also means inherit |
-| Effort | `effort` | thinking effort: low, medium, high or max |
+| Effort | `effort` | thinking effort: low, medium, high, extra high or max |
 | Permission mode | `permissionMode` | how its tool calls are approved, as in Settings: ask, plan, accept edits, auto, don't ask, bypass |
 | Max turns | `maxTurns` | how many turns it may take before it stops; empty for no limit |
 | Color | `color` | its color in Claude Code |

@@ -21,6 +21,13 @@ from .core import (
 from .paths import memory_files, memory_holder, memory_sharers, path_index, project_folders
 from .projects import merge_memory
 
+# Claude Code loads the start of MEMORY.md with every session: the first 200 lines or 25 KB,
+# whichever comes first (code.claude.com/docs/en/memory). Anything after that is never read.
+INDEX_LINES = 200
+INDEX_BYTES = 25000
+INDEX_LINK = re.compile(r"\]\(([^)]+\.md)\)")
+
+
 def index_lines(md):
     p = os.path.join(md, "MEMORY.md")
     return open(p).read().splitlines() if os.path.exists(p) else []
@@ -36,25 +43,52 @@ def memory_projects(pid):
         holder = memory_holder(prof, name, profs)
         out.append({"name": name, "pretty": pretty(path) if path else name,
                     "count": len(memory_files(d)), "conv": len(convs),
-                    "shared": bool(holder or memory_sharers(prof, name, profs))})
+                    "shared": bool(holder or memory_sharers(prof, name, profs)),
+                    "index_over": bool(index_size(d)["cut"])})
     out.sort(key=lambda r: (r["pretty"] != "~", r["pretty"].lower()))
     return out
 
 
-def index_check(d):
+def _read_index(path):
+    try:
+        with open(path, errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def index_text(d, fresh=False):
+    path = os.path.join(d, "memory", "MEMORY.md")
+    return _read_index(path) if fresh else cached_read("index", path, _read_index)
+
+
+def index_check(d, fresh=False):
     """Memory files of a project folder that MEMORY.md does not list, and files it
-    lists that do not exist. Reads only the index, not the memories."""
-    def read(path):
-        try:
-            with open(path) as f:
-                return f.read()
-        except OSError:
-            return ""
-    index = cached_read("index", os.path.join(d, "memory", "MEMORY.md"), read)
-    files = memory_files(d)
+    lists that do not exist. Reads only the index, not the memories. fresh=True: before
+    deciding a write on it."""
+    index = index_text(d, fresh)
+    files = memory_files(d, fresh)
     unindexed = [f for f in files if f"({f})" not in index]
-    missing = sorted(set(re.findall(r"\]\(([^)]+\.md)\)", index)) - set(files))
+    missing = sorted(f for f in set(INDEX_LINK.findall(index)) - set(files)
+                     if "://" not in f and not os.path.exists(os.path.join(d, "memory", f)))
     return unindexed, missing
+
+
+def index_size(d):
+    """How much of MEMORY.md Claude Code loads: its lines and bytes, the lines cut off at the
+    end, and the memories only those lines list (lost: Claude does not know they exist)."""
+    index = index_text(d)
+    lines = index.splitlines()
+    loaded = used = 0
+    for l in lines[:INDEX_LINES]:
+        used += len(l.encode()) + 1
+        if used > INDEX_BYTES + 1:  # the last line needs no line break
+            break
+        loaded += 1
+    head, tail = "\n".join(lines[:loaded]), "\n".join(lines[loaded:])
+    lost = [f for f in memory_files(d) if f"({f})" in tail and f"({f})" not in head] if tail else []
+    return {"lines": len(lines), "bytes": len(index.encode()), "cut": len(lines) - loaded, "lost": lost,
+            "max_lines": INDEX_LINES, "max_bytes": INDEX_BYTES}
 
 
 def memory_list(pid, name):
@@ -68,7 +102,7 @@ def memory_list(pid, name):
         items.append({"file": f, "name": meta.get("name") or f[:-3],
                       "description": meta.get("description", ""),
                       "type": meta.get("type", ""), "indexed": f not in unindexed})
-    return {"items": items, "missing": missing, "sharing": memory_sharing(profile(pid), name)}
+    return {"items": items, "missing": missing, "index": index_size(d), "sharing": memory_sharing(profile(pid), name)}
 
 
 # ---------------------------------------------------------------------------
@@ -183,6 +217,40 @@ def drop_index_line(md, f, bk):
     return [l for l in lines if f"({f})" in l]
 
 
+def index_line(f, meta):
+    desc = meta.get("description", "")
+    return f"- [{meta.get('name') or f[:-3]}]({f})" + (f" — {desc}" if desc else "")
+
+
+def op_memory_index_fix(pid, name):
+    """MEMORY.md without the lines that only list files that do not exist, and with a line at
+    the end for each memory it does not list. The other lines stay as they are."""
+    d = project_dir(profile(pid), name)
+    md = os.path.join(d, "memory")
+    unindexed, missing = index_check(d, fresh=True)
+    lines = index_lines(md)
+    links = [INDEX_LINK.findall(l) for l in lines]
+    keep = [l for l, found in zip(lines, links) if not found or not all(f in missing for f in found)]
+    dropped = len(lines) - len(keep)
+    if not dropped and not unindexed:
+        raise ApiError("Nothing to fix: MEMORY.md lists every memory, and only files that exist")
+    added = []
+    for f in unindexed:
+        with open(os.path.join(md, f), errors="replace") as fh:
+            added.append(index_line(f, parse_memory(fh.read())))
+    path = os.path.join(md, "MEMORY.md")
+    bk = Backup("memory-index", f"Fix MEMORY.md of {pretty(path_index().get(name)) or name} ({pid_label(pid)})")
+    bk.copy(path, "MEMORY.md")
+    write_text(path, "\n".join(keep + added) + "\n")
+    did = ([f"{dropped} line{'s' if dropped != 1 else ''} removed"] if dropped else []) + (
+        [f"{len(added)} added"] if added else [])
+    bk.note(", ".join(did))
+    msg = f"MEMORY.md fixed: {', '.join(did)}."
+    if index_size(d)["cut"]:
+        msg += " It is longer than what Claude Code loads: shorten or merge some memories."
+    return {"message": msg, "backup": bk.close()}
+
+
 def op_memory_save(pid, name, f, content):
     p = memory_path(pid, name, f)
     bk = Backup("memory-edit", f"Edit memory {f} ({pid_label(pid)})")
@@ -206,7 +274,7 @@ def op_memory_move(pid, name, f, to_pid, to_name):
     shutil.move(src, dst)
     bk.moved(src, dst)
     meta = parse_memory(open(dst).read())
-    line = lines[0] if lines else f"- [{meta.get('name') or f[:-3]}]({f}) — {meta.get('description', '')}"
+    line = lines[0] if lines else index_line(f, meta)
     idx = os.path.join(dst_dir, "MEMORY.md")
     bk.copy(idx, "MEMORY-target.md")
     old = open(idx).read() if os.path.exists(idx) else ""

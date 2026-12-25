@@ -193,9 +193,9 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 /* navigation: an underline nav like GitHub's, under the profile cards. Tabs that do not
    fit the window move into the More menu; the active tab always stays in the row. */
 nav.tabs { display: flex; align-items: center; gap: 8px; box-shadow: inset 0 -1px 0 var(--line); margin: -8px 0 20px; }
-.tabrow { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
-nav.tabs button[data-tab], #tabs-more { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; margin: 8px 0;
-  padding: 0 6px; background: none; border: 0; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 550; white-space: nowrap; }
+.tabrow { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+nav.tabs button[data-tab], #tabs-more { position: relative; display: flex; align-items: center; gap: 5px; height: 32px; margin: 8px 0;
+  padding: 0 5px; background: none; border: 0; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 550; white-space: nowrap; }
 nav.tabs button[data-tab]:hover, #tabs-more:hover, #tabs-more[aria-expanded="true"] { color: var(--text); background: var(--panel-2); }
 nav.tabs button.on { color: var(--text); }
 .tabrow button.on::after, #tabs-more.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 2px; border-radius: 2px; background: var(--accent); }
@@ -281,6 +281,8 @@ td.acts .btn + .btn { margin-left: 6px; }
 .plist button.on .n { color: inherit; opacity: .7; }
 .plist .p { flex: 1; word-break: break-all; font-family: var(--mono); font-size: 12px; }
 .plist .n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.memindex { display: grid; gap: 6px; margin-bottom: 10px; }
+.memindex .hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .memshare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 label.check { display: flex; gap: 6px; align-items: center; min-height: 24px; font-size: 12.5px; color: var(--muted); cursor: pointer; }  /* the whole label is the target */
 label.check input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
@@ -440,6 +442,7 @@ ul.steps { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--
 .srow .v .sdesc { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
 .srow .v .sdesc:empty { display: none; }
 .srow .v input.text { flex: 1; min-width: 0; }
+.srow .v .slist { flex: 1 1 100%; min-width: 0; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; resize: vertical; }
 .srow .v .src { font-size: 11.5px; }
 .srow .o { font-size: 12.5px; color: var(--muted); display: grid; gap: 3px; }
 .srow .o div { display: flex; gap: 6px; align-items: center; }
@@ -553,10 +556,15 @@ pre.diff .f { color: var(--muted); }
 .linkbtn:hover { text-decoration: underline; }
 .toasts { position: fixed; bottom: 20px; right: 20px; display: grid; gap: 8px; z-index: 20; width: min(480px, calc(100vw - 32px)); }
 /* a panel lifted off the page: icon, message, the action (Undo) and a close button, all on one axis */
-.toast { display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+.toast { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
   padding: 10px 10px 10px 16px; min-height: 52px; border-radius: 12px; font-size: 14px; line-height: 1.45;
   box-shadow: 0 18px 50px rgba(0,0,0,.30), 0 2px 8px rgba(0,0,0,.12); animation: toast-in .18s ease-out; }
 .toast.err { background: var(--err-soft); border-color: var(--err); }
+/* how long it stays: fills in --time (set by toast()), empty while the pointer or the focus holds it */
+.toast::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent);
+  transform: scaleX(0); transform-origin: left; animation: toast-time var(--time) linear forwards; }
+.toast.err::after { background: var(--err); }
+.toast.held::after { animation: none; }
 .toast .ticon { flex: none; width: 18px; height: 18px; }
 .toast.err .ticon { color: var(--err); }
 .toast .tmsg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -570,7 +578,8 @@ pre.diff .f { color: var(--muted); }
 .toast .tclose:hover { color: var(--text); background: var(--panel-2); }
 .toast.err .tclose:hover { background: color-mix(in srgb, var(--err) 14%, transparent); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@keyframes toast-time { to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast::after { animation: none; } }
 /* usage tab: summary cards, a bar chart per day (inline SVG) and tables */
 .useg { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 12px; }
 .useg .seg { min-width: 0; }
@@ -579,6 +588,24 @@ pre.diff .f { color: var(--muted); }
 .ucard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
 .ucard b { display: block; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .ucard span { color: var(--muted); font-size: 12.5px; }
+/* Smart Routing */
+.rthead { margin-top: 0; }
+.rtgap { margin-top: 14px; }
+.rtrow { grid-template-columns: minmax(200px, 1fr) minmax(280px, 1.6fr); }
+.rtrow .v { gap: 8px 14px; }
+.rtrow .seg { flex-wrap: wrap; }
+.rtinline { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.rtinline input { accent-color: var(--accent); }
+.rtrules td { vertical-align: middle; }
+.rtrules .switch { display: block; }  /* a label is inline in a cell */
+.rttry { display: flex; gap: 8px; }
+.rttry input { flex: 1; min-width: 0; }
+.rtdist { display: grid; gap: 6px; margin: 14px 0; max-width: 640px; }
+.rtdist > div { display: grid; grid-template-columns: 70px 1fr 90px; gap: 10px; align-items: center; font-size: 13px; }
+.rtdist .nums { font-variant-numeric: tabular-nums; color: var(--muted); }
+.rtbar { height: 10px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.rtbar i { display: block; height: 100%; background: var(--p1); }
+@media (max-width: 820px) { .rtrow { grid-template-columns: 1fr; } }
 .uchart { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px 10px; }
 .uchart .top { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; font-size: 12.5px; color: var(--muted); }
 .uchart .top .grow { flex: 1; }

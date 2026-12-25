@@ -25,7 +25,7 @@ from .core import (
 )
 from .paths import history_stats, memory_files, project_folders
 from .projects import list_projects
-from .memories import index_check
+from .memories import index_check, index_size
 from .github import profile_github
 
 def list_profiles():
@@ -141,6 +141,11 @@ def health(fresh=False):
             if not os.path.isdir(os.path.join(d, "memory")):
                 continue
             unindexed, missing = index_check(d)
+            size = index_size(d)
+            if size["cut"]:
+                n = len(size["lost"])
+                add(False, f"Index of {name}: Claude Code does not load its last {size['cut']} of {size['lines']} lines"
+                    + (f", with {n} memor{'y' if n == 1 else 'ies'}" if n else ""), "warn")
             for f in missing:
                 add(False, f"Index of {name}: {f} is missing")
             for f in unindexed:

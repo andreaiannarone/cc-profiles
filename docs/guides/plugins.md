@@ -11,7 +11,7 @@ For each plugin:
 - the **scope**: `user` for every project, or `project` / `local` with the project it belongs to;
 - whether it is **enabled**, and in which file: the `enabledPlugins` key of `settings.json`, or of `settings.local.json`, which wins. A plugin that neither file mentions follows Claude Code's default.
 
-Below the plugins, **Marketplaces** lists where Claude Code finds plugins to install, read from `plugins/known_marketplaces.json`.
+Mods have their own section, **Mods**, below the plugins. **Marketplaces** then lists where Claude Code finds plugins to install, read from `plugins/known_marketplaces.json`.
 
 The tab reads `plugins/installed_plugins.json` in the profile folder. If the profile **shares** `plugins` with the source profile, the header says so: the installed plugins are the same for both, while `enabledPlugins` lives in each profile's settings unless `settings.json` is shared too.
 
@@ -19,7 +19,7 @@ The tab reads `plugins/installed_plugins.json` in the profile folder. If the pro
 
 A **mod** changes Claude Code itself: a pane beside the chat, a band above the prompt, a status line entry, a slash command, or a hook that blocks or rewrites tool calls and prompts. For Claude Code a mod is a plugin, installed with `/plugin` like any other; what sets it apart is a hooks module named under `modules` in its `hooks/hooks.json`.
 
-cc-profiles marks these plugins **mod** and says what each one does, read from its source code without running it:
+The **Mods** section of the tab lists them apart from the other plugins, with the same switch and **Copy to…**, and says what each one does, read from its source code without running it:
 
 - **Adds**: what it shows or adds (a pane, the band above the prompt, the status line, notifications, sounds, tools Claude can call, subagent types) and its slash commands;
 - **hooks**: the events it hooks, such as *Tool calls (can block or change them)* or *Prompts you send (can change them)*;

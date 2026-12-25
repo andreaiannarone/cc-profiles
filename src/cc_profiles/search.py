@@ -14,6 +14,10 @@ from .info import names_in
 from .extensions import mcp_summary
 from .agents import agent_texts
 from .mods import mod_names
+from .hooks import FILES, hook_rows
+from .keybindings import read_keys, rows_of
+from .slashcommands import command_names, command_path, is_managed, slash
+from .statusline import get_statusline, status_signature
 
 # ---------------------------------------------------------------------------
 # Search and compare (read-only)
@@ -172,6 +176,44 @@ def plugin_lists(prof):
             sorted(k for k, v in (enabled or {}).items() if v) if isinstance(enabled, dict) else [])
 
 
+def same_path(pa, pb, name):
+    """Whether two profiles reach the same file or folder: a shared item."""
+    return os.path.realpath(os.path.join(pa["dir_abs"], name)) == os.path.realpath(os.path.join(pb["dir_abs"], name))
+
+
+def hooks_by_print(prof):
+    """{fingerprint: row} of a profile's own hooks: the same event, matcher and content is one hook."""
+    f, out = settings_files(prof), {}
+    for which in FILES:
+        for r in hook_rows(load_settings(f[which])[0], which):
+            out.setdefault(r["fp"], {k: r[k] for k in ("file", "event", "matcher", "group", "index", "fp", "type", "text")})
+    return out
+
+
+def command_texts(prof):
+    """{name: text} of a profile's slash commands, without cc-profiles' own."""
+    texts = {n: read_head(command_path(prof, n)) for n in command_names(prof)}
+    return {n: t for n, t in texts.items() if t is not None and not is_managed(t)}
+
+
+def compare_habits(pa, pb):
+    """Hooks, slash commands, keyboard shortcuts and status line of two profiles."""
+    ha, hb = hooks_by_print(pa), hooks_by_print(pb)
+    ca, cb = command_texts(pa), command_texts(pb)
+    oa, ob, both = split3(ca, cb)
+    row = lambda n: {"name": n, "slash": "/" + slash(n)}
+    ka, kb = read_keys(pa)[0], read_keys(pb)[0]
+    la, lb = get_statusline(pa["id"]), get_statusline(pb["id"])
+    return {
+        "hooks": {"only_a": [r for fp, r in ha.items() if fp not in hb], "only_b": [r for fp, r in hb.items() if fp not in ha],
+                  "both": len(set(ha) & set(hb))},
+        "commands": {"only_a": [row(n) for n in oa], "only_b": [row(n) for n in ob],
+                     "both": [dict(row(n), same=ca[n] == cb[n]) for n in both], "shared": same_path(pa, pb, "commands")},
+        "keybindings": {"a": len(rows_of(ka)), "b": len(rows_of(kb)), "a_exists": ka is not None, "b_exists": kb is not None,
+                        "same": ka == kb, "shared": same_path(pa, pb, "keybindings.json")},
+        "statusline": {"a": la["mode"], "b": lb["mode"], "same": status_signature(la) == status_signature(lb)}}
+
+
 def compare(a, b):
     pa, pb = profile(a), profile(b)
     if pa["id"] == pb["id"]:
@@ -231,4 +273,4 @@ def compare(a, b):
     return {"a": {"id": pa["id"], "label": pa["label"]}, "b": {"id": pb["id"], "label": pb["label"]},
             "settings": settings, "permissions": {"a": perms["a"], "b": perms["b"], "diff": perm_diff},
             "skills": skills, "agents": agents, "mcp": mcp, "claude_md": claude_md, "plugins": plugins,
-            "mods": mods}
+            "mods": mods, **compare_habits(pa, pb)}

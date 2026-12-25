@@ -348,13 +348,13 @@ function renderMemories() {
       <input class="search" style="min-width:0;margin:0" placeholder="Filter projects…" value="${esc(m.q)}" id="mq" aria-label="Filter projects">
       <label class="check"><input type="checkbox" id="mall" ${m.all ? "checked" : ""}> also show projects without memories</label></div>
       <div class="plist">${plist.map(p => `<button data-mproj="${esc(p.name)}" class="${p.name === m.project ? "on" : ""}">
-        <span class="p">${esc(p.pretty)}</span>${p.shared ? `<span class="badge b-shared">shared</span>` : ""}<span class="n">${p.count}</span></button>`).join("") || `<div class="empty">No projects.</div>`}</div>
+        <span class="p">${esc(p.pretty)}</span>${p.index_over ? `<span class="badge b-warn" title="MEMORY.md is longer than what Claude Code loads">index too long</span>` : ""}${p.shared ? `<span class="badge b-shared">shared</span>` : ""}<span class="n">${p.count}</span></button>`).join("") || `<div class="empty">No projects.</div>`}</div>
     </aside>
     <section>${!cur ? `<div class="empty">Pick a project from the list.</div>` : `
       <div class="hint" style="margin-bottom:8px"><code>${esc(cur.pretty)}</code> · ${esc(label(m.profile))}</div>
       ${!m.list ? `<div class="empty">${LOADER}</div>` : `
         ${memSharing(m.list.sharing)}
-        ${m.list.missing.length ? `<div class="issue err" style="margin-bottom:8px">MEMORY.md lists files that do not exist: ${m.list.missing.map(esc).join(", ")}</div>` : ""}
+        ${memIndex(m.list)}
         <div class="cards">${m.list.items.map(it => `<div class="mcard ${it.file === m.file ? "on" : ""}" data-mfile="${esc(it.file)}" tabindex="0" role="button">
           <div class="t">${esc(it.name)} ${it.type ? `<span class="badge b-none">${esc(it.type)}</span>` : ""}
             ${it.indexed ? "" : `<span class="badge b-warn">not in MEMORY.md</span>`}</div>
@@ -377,8 +377,29 @@ function renderMemories() {
     };
     $("#mmove").onclick = () => moveMemory(ctx());
   }
+  if ($("#mfix")) $("#mfix").onclick = () => fixMemIndex();
   if ($("#mshare")) $("#mshare").onclick = () => shareMemory();
   for (const b of $("#main").querySelectorAll("[data-mshare-off]")) b.onclick = () => separateMemory(b.dataset.mshareOff);
+}
+// MEMORY.md: how much of it Claude Code loads, and the lines that do not match the files
+function memIndex(l) {
+  const x = l.index, loose = l.items.filter(i => !i.indexed);
+  if (!x.lines && !loose.length) return "";
+  const kb = n => (n / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 });
+  return `<div class="memindex">
+    <div class="hint"><span><code>MEMORY.md</code>: ${plural(x.lines, "line", "lines")}, ${kb(x.bytes)} KB. Claude Code loads the first ${x.max_lines} lines or ${kb(x.max_bytes)} KB.</span>
+      ${l.missing.length || loose.length ? `<button class="btn small" id="mfix">Fix index…</button>` : ""}</div>
+    ${x.cut ? `<div class="issue">Claude Code does not load its last ${plural(x.cut, "line", "lines")}${x.lost.length ? `: it does not know about ${x.lost.map(f => `<code>${esc(f)}</code>`).join(", ")}` : ""}. Merge or delete some memories, or shorten their lines.</div>` : ""}
+    ${l.missing.length ? `<div class="issue err">MEMORY.md lists files that do not exist: ${l.missing.map(esc).join(", ")}</div>` : ""}
+  </div>`;
+}
+async function fixMemIndex() {
+  const m = S.mem, loose = m.list.items.filter(i => !i.indexed), code = a => a.map(f => `<code>${esc(f)}</code>`).join(", ");
+  const says = [m.list.missing.length ? `Lines that list only files that do not exist are removed: ${code(m.list.missing)}.` : "",
+    loose.length ? `A line is added at the end for ${code(loose.map(i => i.file))}.` : ""].filter(Boolean).join("<br>");
+  if (!(await confirmBox("Fix MEMORY.md?", `${says}<br>The other lines stay as they are, and the current file goes to the backup.`, "Fix index"))) return;
+  try { await run(() => api("/api/memory/index-fix", { profile: m.profile, project: m.project })); } catch {}
+  await loadMemProjects(); await openMemProject(m.project);
 }
 // Shared memory: other profiles use this profile's memory of the project, or this one uses another's
 function memSharing(sh) {

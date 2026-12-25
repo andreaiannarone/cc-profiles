@@ -18,6 +18,9 @@ The code is one module per area. Each module imports only from the ones above it
 |---|---|
 | `mascot.py` | the mascot's drawing and colours, the one source of every logo and icon: the favicons (`web.py`), the Mac and Linux icon (`macapp.py`), and the SVGs `scripts/make_logo.py` writes (the plugin icon, the two c of the name one behind the other, only takes its blues). Imports nothing |
 | `byfolder.py` | rule matching (`match_rule()`, `san()`), `cc-profiles which` and `shell-init`. Imports nothing from the package, so `which` starts fast on every `claude` launch |
+| `routing.py` | the Smart Routing engine: settings with their defaults (`effective()`), rules, task classifier, model selector, escalation, and the texts given to Claude and the agents. Pure functions, imports nothing from the package. `MODELS` is the only list of models: another provider would start there |
+| `routehook.py` | `cc-profiles route-hook`, what Claude Code runs at `SessionStart`, `PreToolUse`, `SubagentStart`, `PostToolUse` and `SubagentStop` while Smart Routing is on, its log in `~/.cc-profiles/routing/`, and `cc-profiles route`. Imports only `routing.py`, so it starts fast; on any error it says nothing and Claude Code goes on |
+| `localrun.py` | `cc-profiles local` (a read-only task on the local model, in a process of its own, Claude Code, Codex or Qwen Code) and `local-session`. Drops every Claude, OpenAI and Qwen variable of the caller and sets a placeholder token, so no sign-in reaches the local server; accepts only a server on this computer. Imports only `routing.py` and `routehook.py` |
 | `core.py` | paths and constants, `san()`, atomic `write_text()`, `cached_read()`, config loading and first-run detection, `Backup` and failed-operation handling, tool lookup, settings files, running sessions |
 | `folders.py` | Choose…: the system's folder dialog (`osascript`, `zenity`, `kdialog`) and the folder listing of the page's own browser (read-only) |
 | `paths.py` | rules, `path_index()` (folder name → real path), `resolve_on_disk()`, shared memory links (`memory_holder()`, `memory_sharers()`) |
@@ -39,10 +42,12 @@ The code is one module per area. Each module imports only from the ones above it
 | `usage.py` | tokens and estimated cost per day, project, model, profile and conversation, and the CSV export, from the usage of every reply (read-only); the list-price table |
 | `quota.py` | the claude.ai accounts the profiles are signed in to (from `oauthAccount`), and the plan's usage limits (5 hours, week) of each, asked of Anthropic's API (`api.anthropic.com/api/oauth/usage`) with the profile's sign-in from the keychain or `.credentials.json`, never stored or refreshed; near the warning line (**Warn at**, `quota_warn` in `config.json`), the profile of another account to go on in (`quota_switch()`, strategies in `STRATEGIES`, `quota_strategy`), both set with `op_quota_prefs()` (the only write, with a backup) |
 | `mods.py` | Claude Code mods recognised among the installed plugins, and what each one does, read from its source (read-only) |
-| `search.py` | global search and profile comparison (read-only) |
 | `command.py` | the `/cc-profiles` command file |
-| `claudebinary.py` | Claude Code's own slash commands and bundled skills, read from the installed binary (mapped, not loaded) and kept in `~/.cc-profiles/claude-commands.json` until it changes (read-only) |
-| `slashcommands.py` | custom slash commands (`commands/**/*.md`, a subfolder for a namespace): create, edit, copy to one profile or to all, delete; `/cc-profiles` and plugin commands read-only; Claude Code's own commands and skills (`BUILTIN_COMMANDS`, `BUILTIN_SKILLS`: groups, and the fallback when the binary cannot be read) |
+| `localmodels.py` | the local model's settings (`local_model` in `config.json`), its launcher, the servers found and the check |
+| `smartrouting.py` | Smart Routing settings, global and per profile (`routing` in `config.json`), and what they put in the profiles: the marked hooks in `settings.json` and the `cc-` agents, written, checked at every start (`ensure_routing()`) and removed |
+| `routingstats.py` | Smart Routing analytics from the log and the agents' transcripts: measured tokens, estimated cost and saving (read-only) |
+| `slashcommands.py` | custom slash commands (`commands/**/*.md`, a subfolder for a namespace): create, edit, copy to one profile or to all, delete; `/cc-profiles` and plugin commands read-only; Claude Code's own commands and skills (`BUILTIN_COMMANDS`, `BUILTIN_SKILLS`, from its documentation) |
+| `search.py` | global search and profile comparison (read-only) |
 | `macapp.py` | `cc-profiles install-app`: the Mac app in `~/Applications`, put together from `app/main.swift` (compiled into the package by `scripts/build_app.py`), its Info.plist, launch.json and icon (drawn in Python); kept up to date at every start |
 | `linuxapp.py` | the Linux app: a marked desktop entry and icon in `~/.local/share`, kept up to date at every start; `cc-profiles open` then shows the page in a Chromium-based browser in app mode |
 | `terminal.py` | Continue in… (a conversation resumed in another profile, its project shared first if needed); Open in Terminal: a project's folder in a new terminal window with Claude Code in a profile, through a script that deletes itself. Terminal, iTerm or Ghostty on macOS; on Linux, in a graphical session, a fixed list of terminal programs found on the `PATH` (`LINUX_TERMINALS`) |
@@ -59,7 +64,7 @@ The code is one module per area. Each module imports only from the ones above it
 | `selfinstall.py` | `cc-profiles uninstall` and `reinstall`: what cc-profiles added to Claude Code, and the fixed package commands per install kind |
 | `web.py` | routing, error handling, the security guard, the Content-Security-Policy |
 | `cli.py` | `serve` (with the automatic backup cleanup at start and daily, and `/cc-profiles` added or updated at start), `open`, `stop`, `restart`, `install-command`, `install-app` (and the Mac app updated at start), `label`, argument parsing |
-| `entry.py` | the console script: `which` and `shell-init` go to `byfolder.py` without loading the server, everything else to `cli.main` |
+| `entry.py` | the console script: `which` and `shell-init` go to `byfolder.py`, `route` and `route-hook` to `routehook.py`, without loading the server, everything else to `cli.main` |
 
 `server.py` re-exports every public name, so `from cc_profiles import server` keeps working; the `cc-profiles` console script is `entry.main`. The version lives in `__init__.py`. `PORT` and `ALLOWED_HOSTS` are set when the server starts: other modules read them as `core.PORT` and `core.ALLOWED_HOSTS`, never as names imported at load time.
 
@@ -98,7 +103,7 @@ Claude Code names project folders with `san(path)`, which loses information (`/`
 
 ### Caches
 
-A large home has tens of thousands of conversation files, so listings keep what they read. Every cache is read-only and lives in the server process; none is written to disk, except the plan limits' daily history (below) and Claude Code's own commands read from its binary (`~/.cc-profiles/claude-commands.json`, `claudebinary.py`).
+A large home has tens of thousands of conversation files, so listings keep what they read. Every cache is read-only and lives in the server process; none is written to disk, except the plan limits' daily history (below).
 
 | Cache | Where | Keyed on |
 |---|---|---|
