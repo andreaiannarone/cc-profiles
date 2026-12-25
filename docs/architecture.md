@@ -16,7 +16,7 @@ The code is one module per area. Each module imports only from the ones above it
 
 | Module | Responsibility |
 |---|---|
-| `mascot.py` | the mascot's drawing and colours, the one source of every logo and icon: the favicons (`web.py`), the Mac and Linux icon (`macapp.py`), and the SVGs and plugin icon `scripts/make_logo.py` writes. Imports nothing |
+| `mascot.py` | the mascot's drawing and colours, the one source of every logo and icon: the favicons (`web.py`), the Mac and Linux icon (`macapp.py`), and the SVGs `scripts/make_logo.py` writes (the plugin icon, the two c of the name one behind the other, only takes its blues). Imports nothing |
 | `byfolder.py` | rule matching (`match_rule()`, `san()`), `cc-profiles which` and `shell-init`. Imports nothing from the package, so `which` starts fast on every `claude` launch |
 | `routing.py` | the Smart Routing engine: settings with their defaults (`effective()`), rules, task classifier, model selector, escalation, and the texts given to Claude and the agents. Pure functions, imports nothing from the package. `MODELS` is the only list of models: another provider would start there |
 | `routehook.py` | `cc-profiles route-hook`, what Claude Code runs at `SessionStart`, `PreToolUse`, `SubagentStart`, `PostToolUse` and `SubagentStop` while Smart Routing is on, its log in `~/.cc-profiles/routing/`, and `cc-profiles route`. Imports only `routing.py`, so it starts fast; on any error it says nothing and Claude Code goes on |
