@@ -1,6 +1,26 @@
 {
  "releases": [
   {
+   "version": "0.9.7",
+   "date": "2026-12-27",
+   "sections": [
+    {
+     "title": "Changed",
+     "items": [
+      "Smart Routing rules: a `^` before a word matches only a title that starts with it (`^find`).",
+      "The plugin's icon shows the two c of the name, one behind the other like the two mascots, in place of the mascot: the Claude plugin directory took the mascot for Claude's logo."
+     ]
+    },
+    {
+     "title": "Fixed",
+     "items": [
+      "Smart Routing sent tasks that write code to the model for simple ones because of one word: \"Implement search feature\", \"Refactor list view\", \"Fix crash in document parser\". The words of the File exploration rule now count only at the start of the title, and a rule for simple tasks no longer matches in the instructions. Saved rules you did not change get the new words.",
+      "Smart Routing lowered the difficulty Claude had picked because the instructions said \"run the lint\", \"same format\" or \"do not modify files\": a feature could go to Haiku, a security review to Sonnet."
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.9.6",
    "date": "2026-12-25",
    "sections": [
@@ -167,24 +187,6 @@
      "title": "Fixed",
      "items": [
       "An export started right after another one could report the previous export's results."
-     ]
-    }
-   ]
-  },
-  {
-   "version": "0.8.7",
-   "date": "2026-12-05",
-   "sections": [
-    {
-     "title": "Changed",
-     "items": [
-      "**A darker dark theme**: the page, cards, buttons and borders are close to black, with a hint of blue; text fields keep the earlier shade, so they stand apart. In the app, the Mac app's error page, the docs site and the plugin's icon."
-     ]
-    },
-    {
-     "title": "Fixed",
-     "items": [
-      "Docs site: tables fill the page width instead of being only as wide as their text; a table wider than a phone screen still scrolls on its own."
      ]
     }
    ]

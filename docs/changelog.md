@@ -3,6 +3,16 @@
 
 Every release of cc-profiles, newest first. To update, use **Update to …** in the app (see [Health and About](guides/health.md)) or run the [install script](getting-started.md#install) again.
 
+## [0.9.7] - 2026-12-27
+
+**Changed**
+- Smart Routing rules: a `^` before a word matches only a title that starts with it (`^find`).
+- The plugin's icon shows the two c of the name, one behind the other like the two mascots, in place of the mascot: the Claude plugin directory took the mascot for Claude's logo.
+
+**Fixed**
+- Smart Routing sent tasks that write code to the model for simple ones because of one word: "Implement search feature", "Refactor list view", "Fix crash in document parser". The words of the File exploration rule now count only at the start of the title, and a rule for simple tasks no longer matches in the instructions. Saved rules you did not change get the new words.
+- Smart Routing lowered the difficulty Claude had picked because the instructions said "run the lint", "same format" or "do not modify files": a feature could go to Haiku, a security review to Sonnet.
+
 ## [0.9.6] - 2026-12-25
 
 **Added**
@@ -646,6 +656,7 @@ First public release.
 - Launcher scripts in `~/.local/bin` for new profiles.
 - End-to-end test suite on a fake home.
 
+[0.9.7]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/andreaiannarone/cc-profiles/compare/v0.9.3...v0.9.4
