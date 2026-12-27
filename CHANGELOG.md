@@ -6,7 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Changed
+- Smart Routing rules: a `^` before a word matches only a title that starts with it (`^find`).
 - The plugin's icon shows the two c of the name, one behind the other like the two mascots, in place of the mascot: the Claude plugin directory took the mascot for Claude's logo.
+
+### Fixed
+- Smart Routing sent tasks that write code to the model for simple ones because of one word: "Implement search feature", "Refactor list view", "Fix crash in document parser". The words of the File exploration rule now count only at the start of the title, and a rule for simple tasks no longer matches in the instructions. Saved rules you did not change get the new words.
+- Smart Routing lowered the difficulty Claude had picked because the instructions said "run the lint", "same format" or "do not modify files": a feature could go to Haiku, a security review to Sonnet.
 
 ## [0.9.6] - 2026-12-25
 

@@ -206,7 +206,7 @@ async function rtRule(i) {
     const res = await modal({ title: i === null ? "Add a rule" : "Edit the rule", sub: "It applies when one of the words is in the task, or when Claude starts one of the agents.",
       body: `<div class="form"><label class="f">Name<input class="text" id="rr-name" maxlength="60" value="${esc(x.name)}" placeholder="e.g. Database migrations" autocomplete="off"></label>
         <label class="f">Goes to<select id="rr-target">${[...S.route.data.levels, ...S.route.data.models.map(m => m.id)].map(t => `<option value="${t}" ${t === x.target ? "selected" : ""}>${esc(rtTarget(t))}</option>`).join("")}</select></label>
-        <label class="f">Words or phrases, one per line. A * at the end matches any ending: migrat*<textarea id="rr-words" rows="5" spellcheck="false">${esc(x.words.join("\n"))}</textarea></label>
+        <label class="f">Words or phrases, one per line. A * at the end matches any ending: migrat*. A ^ at the start matches only the first words of the title: ^find<textarea id="rr-words" rows="5" spellcheck="false">${esc(x.words.join("\n"))}</textarea></label>
         <label class="f">Agents, separated by commas (optional)<input class="text" id="rr-agents" value="${esc(x.agents.join(", "))}" placeholder="e.g. Explore" autocomplete="off" spellcheck="false"></label></div>`,
       actions: [{ label: i === null ? "Add" : "Apply", kind: "primary", value: "ok" }] });
     if (!res) return;

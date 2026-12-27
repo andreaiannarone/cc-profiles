@@ -35,7 +35,7 @@ Turning routing off removes them, and like every change it can be undone from [B
 
 No model is asked, so a decision costs no tokens. It follows fixed steps, and the same task always gets the same answer:
 
-1. **Rules**, from the top: the agent's name first, then the task's title, then the first 400 characters of its instructions. The first match wins. It puts the task at a difficulty (simple 0 points, standard 4, complex 8), or always on one model.
+1. **Rules**, from the top: the agent's name first, then the task's title, then the first 400 characters of its instructions. The first match wins. In a rule, `migrat*` matches any ending and `^find` only a title that starts with it. In the instructions, rules for simple tasks do not count: a passing "see the docs" does not make a task easy. It puts the task at a difficulty (simple 0 points, standard 4, complex 8), or always on one model.
 2. **Signals** add or take points: hard reasoning, architecture and dependencies, or risk (+2 each), three or more files named (+1, +2 from eight), long instructions (+1 or +2), mechanical changes (−2), only reading (−1). A task no rule recognises starts from 3, or goes to the **Default model** if you picked one.
 3. **The mode** turns points into a difficulty:
 

@@ -97,7 +97,7 @@ def check_rules(rules):
             if not isinstance(v, list) or any(not isinstance(x, str) for x in v):
                 raise ApiError(f"{name}: expected a list of {what}s")
             v = [" ".join(x.split()) for x in v]
-            lists[key] = [x for i, x in enumerate(v) if x.strip("* ") and x not in v[:i]]
+            lists[key] = [x for i, x in enumerate(v) if x.strip("*^ ") and x not in v[:i]]
             if len(lists[key]) > WORDS_MAX or any(len(x) > 80 for x in lists[key]):
                 raise ApiError(f"{name}: up to {WORDS_MAX} entries of 80 characters")
         if not lists["words"] and not lists["agents"]:
