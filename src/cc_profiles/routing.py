@@ -43,21 +43,28 @@ DEFAULT_RULES = [
      "words": ["security", "vulnerabilit*", "exploit*", "threat model*", "sicurezza"]},
     {"id": "architecture", "name": "Architecture", "target": "complex", "agents": ["Plan"],
      "words": ["architect*", "system design", "design decision*", "technical design", "architettur*"]},
-    {"id": "documentation", "name": "Documentation", "target": "simple", "agents": [],
-     "words": ["documentation", "readme", "changelog", "docstring*", "document", "docs", "documentazione"]},
     {"id": "testing", "name": "Testing", "target": "standard", "agents": [],
      "words": ["write tests", "add tests", "unit test*", "integration test*", "test coverage", "failing test*", "scrivi test"]},
     {"id": "debugging", "name": "Debugging", "target": "standard", "agents": [],
-     "words": ["debug*", "bug", "bugs", "fix", "crash*", "regression*", "correggi"]},
+     "words": ["debug*", "bug", "bugs", "fix", "crash*", "regression*", "root cause", "diagnos*", "memory leak*", "correggi"]},
+    {"id": "documentation", "name": "Documentation", "target": "simple", "agents": [],
+     "words": ["documentation", "readme", "changelog", "docstring*", "^document", "docs", "documentazione"]},
     {"id": "review", "name": "Code review", "target": "standard", "agents": [],
      "words": ["code review", "review"]},
     {"id": "exploration", "name": "File exploration", "target": "simple", "agents": ["Explore"],
-     "words": ["find", "search", "locate", "list", "explore", "grep", "where is", "summarize", "read", "cerca", "trova", "elenca"]},
+     "words": ["^find", "^search", "^locate", "^list", "^explore", "^grep", "where is", "^summarize", "^read", "^cerca", "^trova", "^elenca",
+               "^riassumi"]},
     {"id": "frontend", "name": "Frontend development", "target": "standard", "agents": [],
      "words": ["frontend", "front-end", "css", "react", "vue", "svelte", "component*", "ui"]},
     {"id": "backend", "name": "Backend development", "target": "standard", "agents": [],
      "words": ["backend", "back-end", "api", "endpoint*", "database", "server", "query", "queries"]},
 ]
+# The words these rules had in 0.9.6: saving the settings saved them too. An unchanged list gets the new one.
+OLD_WORDS = {
+    "documentation": ["documentation", "readme", "changelog", "docstring*", "document", "docs", "documentazione"],
+    "debugging": ["debug*", "bug", "bugs", "fix", "crash*", "regression*", "correggi"],
+    "exploration": ["find", "search", "locate", "list", "explore", "grep", "where is", "summarize", "read", "cerca", "trova", "elenca"],
+}
 DEFAULTS = {
     "enabled": False, "mode": "balanced", "default_model": "auto",
     "levels": {"simple": {"model": "haiku", "effort": "low"}, "standard": {"model": "sonnet", "effort": "medium"},
@@ -86,6 +93,9 @@ def complete(saved):
         got = out["levels"].get(level)
         out["levels"][level] = dict(default, **(got if isinstance(got, dict) else {}))
     out["rules"] = [r for r in out["rules"] if isinstance(r, dict)]
+    for r in out["rules"]:
+        if r.get("id") in OLD_WORDS and r.get("words") == OLD_WORDS[r["id"]]:
+            r["words"] = next(list(d["words"]) for d in DEFAULT_RULES if d["id"] == r["id"])
     if out["mode"] not in MODES:
         out["mode"] = DEFAULTS["mode"]
     return out
@@ -93,16 +103,21 @@ def complete(saved):
 
 # --- rules -----------------------------------------------------------------------
 def word_re(word):
-    """A rule's word or phrase: whole words, any case; a * at the end matches how it continues."""
+    """A rule's word or phrase: whole words, any case; a * at the end matches how it continues, a ^
+    at the start only the first words of the text ("Find the config", not "Implement find and replace")."""
     word = word.strip()
+    first = word.startswith("^")
+    word = word.lstrip("^ ")
     stem = word.endswith("*")
     body = r"\s+".join(re.escape(w) for w in word.rstrip("*").split())
-    return re.compile(r"(?<!\w)" + body + ("" if stem else r"(?!\w)"), re.I)
+    return re.compile((r"\A\s*" if first else r"(?<!\w)") + body + ("" if stem else r"(?!\w)"), re.I)
 
 
 def match_rule(rules, task):
     """(rule, why) of the first enabled rule that matches, or (None, ""). The agent's type counts
-    before the title, the title before the instructions; inside each, the order of the list."""
+    before the title, the title before the instructions; inside each, the order of the list. In the
+    instructions a rule for simple tasks and a ^ word do not count: "read app.py, then add…" or "see
+    the docs" says nothing about how easy the task is, and a model too weak costs more than it saves."""
     on = [r for r in rules if r.get("enabled", True)]
     kind = task.get("type") or ""
     for r in on:
@@ -110,8 +125,12 @@ def match_rule(rules, task):
             return r, f"the {kind} agent"
     for text, where in ((task.get("description") or "", "title"), ((task.get("prompt") or "")[:PROMPT_START], "instructions")):
         for r in on:
+            if where == "instructions" and r.get("target") == "simple":
+                continue
             for w in r.get("words") or []:
-                if str(w).strip(" *") and word_re(str(w)).search(text):
+                if where == "instructions" and str(w).strip().startswith("^"):
+                    continue
+                if str(w).strip(" *^") and word_re(str(w)).search(text):
                     return r, f"“{str(w).strip()}” in the {where}"
     return None, ""
 
@@ -128,8 +147,8 @@ SIGNALS = [
                                          "migrat*", "redesign", "cross-module", "dependenc*", "refactor*", "monorepo")),
     (2, "risky to get wrong", _any("production", "payment*", "billing", "authenticat*", "authoriz*", "credential*", "encrypt*",
                                    "data loss", "delete data", "personal data", "produzione", "pagament*")),
-    (-2, "a mechanical change", _any("typo*", "rename", "reformat", "format", "lint", "whitespace", "sort", "bump", "copy", "rinomina")),
 ]
+MECHANICAL = _any("typo*", "^rename", "^reformat", "^format", "^lint", "whitespace", "^sort", "^bump", "^copy", "^rinomina")  # title only
 READ_ONLY = _any("read-only", "do not modify", "don't modify", "do not edit", "don't edit", "no changes", "sola lettura")
 FILE = re.compile(r"(?<![\w./-])(?:[\w.@-]+/)*[\w@-][\w.@-]*\.[A-Za-z][A-Za-z0-9]{0,4}(?![\w/])")
 
@@ -139,7 +158,9 @@ def classify(task, base):
     title, prompt = task.get("description") or "", task.get("prompt") or ""
     text = title + "\n" + prompt[:6000]
     found = [(points, why) for points, why, rx in SIGNALS if rx.search(text)]
-    if READ_ONLY.search(text):
+    if MECHANICAL.search(title):  # not in the instructions: "then run the lint" is no easier task
+        found.append((-2, "a mechanical change"))
+    if base == UNKNOWN and READ_ONLY.search(prompt):  # a security review only reads too, and is still hard
         found.append((-1, "only reads"))
     files = len(set(FILE.findall(text)))
     if files >= 3:

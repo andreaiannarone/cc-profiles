@@ -124,6 +124,26 @@ def test_settings_fall_back_to_the_global_ones_then_the_defaults():
     assert routing.effective({"routing": []}, "x") == routing.effective({}, "x") == routing.complete(None)
 
 
+@pytest.mark.parametrize("title, prompt, kind, model", [
+    ("Implement search feature", "", "", "sonnet"), ("Refactor list view", "", "", "sonnet"), ("Fix crash in document parser", "", "", "sonnet"),
+    ("Implement copy to clipboard button", "", "", "sonnet"), ("Implement read-only mode", "", "", "sonnet"),
+    ("Find root cause of memory leak", "", "", "sonnet"),
+    ("Find where config is loaded", "", "", "haiku"), ("Rename variable in utils", "", "", "haiku"), ("Update the README", "", "", "haiku"),
+    ("Add pagination", "Read src/users.ts, then add it. See the docs.", "general-purpose", "sonnet"),
+    ("Add export endpoint", "Same output format as before. Then run the tests and lint.", "cc-standard", "sonnet"),
+    ("Audit token handling", "Do not modify files.", "cc-complex", "opus"),
+    ("Security review of login", "Read-only: do not edit anything.", "general-purpose", "opus")])
+def test_a_passing_word_does_not_make_a_task_easy(title, prompt, kind, model):
+    assert model_for(title, prompt, kind) == model
+
+
+def test_saved_rules_nobody_changed_get_the_new_words():
+    old = [{"id": i, "name": i, "words": w, "agents": [], "target": "simple", "enabled": False} for i, w in routing.OLD_WORDS.items()]
+    new = {r["id"]: r["words"] for r in routing.DEFAULT_RULES}
+    got = routing.complete({"rules": old + [dict(old[0], words=["document"])]})["rules"]
+    assert [r["words"] for r in got] == [new[r["id"]] for r in old] + [["document"]] and not any(r["enabled"] for r in got)
+
+
 # --- hook --------------------------------------------------------------------------
 class Session:
     """Claude Code's side: runs the hook as its settings.json says, with a session's events."""
